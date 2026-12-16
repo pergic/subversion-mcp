@@ -38,12 +38,12 @@ npm run dev         # run from source
 1. ✅ Extract the svn tools into their own server
 2. ✅ English descriptions; `svn_info`, `svn_blame`, `svn_cat`; `svn_log` filters (author, query, since, until)
 3. ✅ Verification: mutation score 68.9% → 95.6% (Stryker, 727 mutants), CI green on Ubuntu/macOS/Windows + Node 20 smoke
-4. 🔶 Release: ✅ README.md (Korean) + README-EN.md, install buttons, `server.json` + `mcpName`, `publish-mcp.yml`. ✅ GitHub repo (public, pushed). ⬜ npm publish, MCP registry
+4. ✅ Release: README (Korean + English), install buttons, GitHub repo, npm `subversion-mcp@0.1.0`, GitHub release `v0.1.0`, MCP Registry `io.github.pergic/subversion-mcp` (all 2026-12-16)
 
 ## Releasing
 
 1. Bump the version in `package.json`, `server.json` (twice) and `src/server.ts` (`test/release.test.ts` checks they match)
-2. `npm login` (the user), then `npm publish` (prepublishOnly runs typecheck, tests, build)
+2. `npm login` (the user), then `npm publish` (prepublishOnly runs typecheck, tests, build). npm requires 2FA to publish. The publish is processed asynchronously: for a minute or two the registry may show only a `0.0.0-stage` placeholder, and npm clients may cache that (`--prefer-online`)
 3. `git tag vX.Y.Z && git push --tags`, then a GitHub release for the tag
 4. Run the `Publish to MCP Registry` workflow (it checks that npm's latest and the latest release are the same commit)
 
