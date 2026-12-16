@@ -129,6 +129,5 @@ npm run test:mutation  # Stryker (~9분)
 
 테스트 도구(vitest 5, Stryker)는 Node 22.12 이상이 필요합니다. 서버 자체는 Node 20에서 돕니다.
 
-이 서버는 비공개 프로젝트 foreman-agent의 svn 도구를 떼어 낸 것입니다. 코드 주석의 `R123` 같은 번호는 foreman의 개선 기록 번호입니다.
 
 라이선스: [MIT](LICENSE)

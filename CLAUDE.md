@@ -1,6 +1,6 @@
 # subversion-mcp
 
-Read-only MCP server for SVN working copies. The svn tools of [foreman-agent](https://github.com/pergic/foreman-agent), extracted to run on their own (2026-12-16).
+Read-only MCP server for SVN working copies (started 2026-12-16).
 
 ## Commands
 
@@ -29,16 +29,16 @@ npm run dev         # run from source
 - Model-supplied values never become options: paths go after `--`, revisions/dates are regex-checked
 - Never pass the whole environment to svn (`svnEnv`). Keep `LC_ALL=C.UTF-8` (English messages, UTF-8 file names; plain `C` breaks non-ASCII names on Linux) and `LANGUAGE=""`
 - Prefer `--xml` output: it is always UTF-8, while plain output follows the system code page (CP949 on Korean Windows)
-- Tool descriptions and output are English. Test names and some comments are Korean (inherited from foreman)
-- `R123`-style numbers in comments point to foreman's improvement log
+- Tool descriptions and output are English. Test names and some comments are Korean
+- Do not mention the private project these tools came from (code, docs, README)
 - Never put company names, internal hosts or real repository data in code, tests or docs. Test data is synthetic
 
 ## Status (2026-12-16)
 
-1. ✅ Extract from foreman
+1. ✅ Extract the svn tools into their own server
 2. ✅ English descriptions; `svn_info`, `svn_blame`, `svn_cat`; `svn_log` filters (author, query, since, until)
-3. ✅ Verification: mutation score 68.9% → 95.6% (Stryker, 727 mutants), CI workflows written (not yet run: no GitHub repo/remote), Node 20 smoke passes locally
-4. 🔶 Release: ✅ README.md (Korean) + README-EN.md, install buttons, `server.json` + `mcpName`, `publish-mcp.yml`. ⬜ GitHub repo + push, npm publish, MCP registry
+3. ✅ Verification: mutation score 68.9% → 95.6% (Stryker, 727 mutants), CI green on Ubuntu/macOS/Windows + Node 20 smoke
+4. 🔶 Release: ✅ README.md (Korean) + README-EN.md, install buttons, `server.json` + `mcpName`, `publish-mcp.yml`. ✅ GitHub repo (public, pushed). ⬜ npm publish, MCP registry
 
 ## Releasing
 

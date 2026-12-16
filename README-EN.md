@@ -129,6 +129,5 @@ npm run test:mutation  # Stryker (~9 min)
 
 The test tools (vitest 5, Stryker) need Node 22.12+. The server itself runs on Node 20.
 
-These tools were extracted from foreman-agent, a private project. Numbers like `R123` in code comments point to foreman's improvement log.
 
 License: [MIT](LICENSE)

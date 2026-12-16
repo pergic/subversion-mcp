@@ -77,7 +77,7 @@ describe("safePath", () => {
     const r = root();
     expect(() => safePath(r, ".env")).toThrow(/Access denied/);
     expect(() => safePath(r, "src/../.env")).toThrow(/Access denied/);
-    // macOS 기본 파일시스템은 대소문자를 무시한다: .ENV를 열면 .env가 열린다 (R44)
+    // macOS 기본 파일시스템은 대소문자를 무시한다: .ENV를 열면 .env가 열린다
     expect(() => safePath(r, ".ENV")).toThrow(/Access denied/);
   });
 
@@ -91,7 +91,7 @@ describe("safePath", () => {
     writeFileSync(path.join(r, "conf", ".env"), "SECRET=2");
     symlinkSync(path.join(r, "conf", ".env"), path.join(r, "src", "settings.txt"));
     expect(() => safePath(r, "link/x.txt")).toThrow(/outside the working copy root/);
-    // 아직 없는 파일도 존재하는 상위 폴더까지 풀어서 본다 (R5)
+    // 아직 없는 파일도 존재하는 상위 폴더까지 풀어서 본다
     expect(() => safePath(r, "link/new/file.txt")).toThrow(/outside the working copy root/);
     expect(() => safePath(r, "secret.txt")).toThrow(/Access denied/);
     expect(() => safePath(r, "src/settings.txt")).toThrow(/Access denied/); // 링크가 하위 폴더의 .env를 가리켜도
@@ -104,7 +104,7 @@ describe("safePath", () => {
     expect(safePath(viaLink, "src/a.ts")).toBe(path.join(r, "src", "a.ts"));
   });
 
-  it("Windows가 특별하게 읽는 이름은 모든 OS에서 거부한다 (R8)", () => {
+  it("Windows가 특별하게 읽는 이름은 모든 OS에서 거부한다", () => {
     const r = root();
     expect(() => safePath(r, "a\0b")).toThrow(/NUL/);
     expect(() => safePath(r, "a.txt:stream")).toThrow(/':' is not allowed/);

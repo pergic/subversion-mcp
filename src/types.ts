@@ -1,6 +1,5 @@
 import type { z } from "zod";
 
-// foreman(https://github.com/pergic/foreman-agent)의 도구 정의와 같은 모양이다.
 // 도구가 자기 입력을 검사하고, 문자열 하나를 돌려준다. MCP 서버(server.ts)가 이것을 MCP 도구로 감싼다
 export interface ToolContext {
   workspaceRoot: string;

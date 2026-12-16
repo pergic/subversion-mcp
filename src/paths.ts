@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import path from "node:path";
 
-// 읽기 도구가 같이 쓰는 비밀 경로 차단 목록 (foreman의 policy/paths.ts와 같다)
+// 읽기 도구가 같이 쓰는 비밀 경로 차단 목록
 // 패턴은 gitignore 문법: 슬래시가 없으면 어느 폴더에 있든 이름으로 매칭, 끝의 /는 폴더
 export const DENY_PATTERNS = [".env", ".env.*", "*.pem", "*.key", "id_rsa", "id_ed25519", ".git/", "node_modules/"] as const;
 
@@ -28,7 +28,7 @@ function globMatch(pattern: string, name: string) {
 export function safePath(root: string, p = ".") {
   checkPathSyntax(p);
   // .native는 파일시스템의 실제 이름을 돌려준다. 그냥 realpathSync는 macOS·Windows(대소문자 무시)에서
-  // 요청한 대소문자를 그대로 돌려줘서 ".ENV"가 차단 목록을 피해 .env를 읽었다 (R44)
+  // 요청한 대소문자를 그대로 돌려줘서 ".ENV"가 차단 목록을 피해 .env를 읽었다
   const base = realpathSync.native(path.resolve(root));
   const full = path.resolve(base, p); // "C:/a" + "src\\b"도 올바르게 합쳐짐
   const real = realExisting(full);
@@ -46,7 +46,7 @@ export function safePath(root: string, p = ".") {
 }
 
 // 아직 없는 파일이면 존재하는 가장 가까운 상위 폴더까지 실제 경로로 풀고 나머지를 붙인다.
-// 그냥 넘어가면 "link/new.txt"(link → 작업 폴더 밖)에 쓰기가 밖으로 샌다 (R5)
+// 그냥 넘어가면 "link/new.txt"(link → 작업 폴더 밖)에 쓰기가 밖으로 샌다
 function realExisting(full: string): string {
   const rest: string[] = [];
   let cur = full;
@@ -63,7 +63,7 @@ function realExisting(full: string): string {
   }
 }
 
-// Windows가 특별하게 해석하는 이름을 모든 OS에서 거부한다 (R8). 같은 코드가 두 OS에서 같게 동작하도록
+// Windows가 특별하게 해석하는 이름을 모든 OS에서 거부한다. 같은 코드가 두 OS에서 같게 동작하도록
 // - "a.txt:stream" 대체 데이터 스트림, "CON"·"NUL" 같은 장치 이름
 // - 끝의 점·공백 ("id_rsa." → Windows에서는 id_rsa)
 function checkPathSyntax(p: string) {

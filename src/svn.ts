@@ -4,9 +4,7 @@ import { safePath, toPosix } from "./paths.js";
 import { defineTool, type ToolContext } from "./types.js";
 import { run, truncateLines } from "./util.js";
 
-// Read-only tools for an SVN working copy. Extracted from foreman-agent (https://github.com/pergic/foreman-agent),
-// where they were built and used daily against a real company working copy on Windows.
-// Numbers like (R158) refer to foreman's improvement log.
+// Read-only tools for an SVN working copy, built and used daily against a large working copy on Windows.
 //
 // Encoding shaped this file. svn prints its own messages in the system code page — on Korean Windows that is
 // CP949, which comes out garbled when read as UTF-8. LANG=C only made the messages English; commit messages
@@ -19,7 +17,7 @@ import { run, truncateLines } from "./util.js";
 // --non-interactive keeps svn from waiting on a credential prompt nobody can answer.
 const SAFE = ["--non-interactive"];
 
-// (R141) Do not hand the whole parent environment to svn: an MCP client may pass its own environment,
+// Do not hand the whole parent environment to svn: an MCP client may pass its own environment,
 // API keys included. safeEnv keeps an allow-list (PATH, HOME/APPDATA for ~/.subversion credentials,
 // SVN_SSH/SSH_AUTH_SOCK for svn+ssh, proxy variables). LANGUAGE must be cleared too: gettext reads it
 // *before* LC_ALL, so LANGUAGE=ko keeps svn talking Korean even with LC_ALL=C.
@@ -71,7 +69,7 @@ const attr = (xml: string, name: string): string | undefined => {
 };
 
 // Paths must stay inside the working folder (safePath also blocks .env, keys, .git).
-// They go after `--` so a value starting with "-" can never become an option (R4).
+// They go after `--` so a value starting with "-" can never become an option.
 // svn reads the last "@" in a path as a peg revision — "a@b.txt" would mean "a" at revision "b.txt".
 // A trailing "@" ends the path explicitly
 const target = (ctx: ToolContext, p?: string) => {
@@ -89,7 +87,7 @@ export const localDate = (iso: string) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 
-// Revisions: numbers, keywords, or {YYYY-MM-DD}. A fixed shape so nothing starting with "-" gets through (R4)
+// Revisions: numbers, keywords, or {YYYY-MM-DD}. A fixed shape so nothing starting with "-" gets through
 const rev = z
   .string()
   .regex(/^(\d+|HEAD|BASE|COMMITTED|PREV|\{\d{4}-\d{2}-\d{2}\})$/, "Use a revision number, HEAD, BASE, COMMITTED, PREV, or {YYYY-MM-DD}");
@@ -150,7 +148,7 @@ export const svnLog = defineTool({
   }),
   async run({ count = 10, path, author, query, since, until }, ctx) {
     const filtered = Boolean(author || query || since || until);
-    // (R158) Start from the server's HEAD. Without -r, `svn log` stops at the working copy's BASE revision:
+    // Start from the server's HEAD. Without -r, `svn log` stops at the working copy's BASE revision:
     // asked for "recent commits", it left out what teammates committed since the last update.
     // When someone asks for recent commits they mean the server's
     const range = `${until ? `{${nextDay(until)}}` : "HEAD"}:${since ? `{${since}}` : "1"}`;

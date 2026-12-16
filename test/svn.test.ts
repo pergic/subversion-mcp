@@ -6,7 +6,7 @@ import { safeEnv } from "../src/env.js";
 import { localDate, svnBlame, svnCat, svnDiff, svnEnv, svnInfo, svnLog, svnStatus } from "../src/svn.js";
 import { hasSvn, message, tmp } from "./helpers.js";
 
-// R104: SVN 작업 복사본에서 쓸 읽기 도구. svn 클라이언트가 없으면 실제 작업 복사본이 필요한 검사는
+// SVN 작업 복사본에서 쓸 읽기 도구. svn 클라이언트가 없으면 실제 작업 복사본이 필요한 검사는
 // 건너뛰고, 건너뛴 것을 숨기지 않는다 (helpers.ts의 hasSvn)
 
 // 로컬 저장소를 만들어 작업 복사본을 체크아웃한다. 서버가 없어도 svn_log까지 검사할 수 있다
@@ -33,7 +33,7 @@ function workingCopy() {
   return { wc, repo, ctx: { workspaceRoot: wc }, utf8 };
 }
 
-describe("svn 도구 (R104)", () => {
+describe("svn 도구", () => {
   it.runIf(hasSvn)("svn_status: 변경과 버전 관리 안 되는 파일을 보여 준다 (한글 경로 포함)", async () => {
     const { ctx } = workingCopy();
     const out = await svnStatus.run({}, ctx);
@@ -48,8 +48,8 @@ describe("svn 도구 (R104)", () => {
     expect(out).toMatch(/^r1 \d{4}-\d{2}-\d{2} /m);
   });
 
-  // R158: 다른 사람이 서버에 올린 커밋. 작업 복사본은 update 전이라 BASE가 r1에 머문다
-  it.runIf(hasSvn)("svn_log: 작업 복사본이 받기 전의 서버 커밋도 보이고, 아직 없다고 표시한다 (R158)", async () => {
+  // 다른 사람이 서버에 올린 커밋. 작업 복사본은 update 전이라 BASE가 r1에 머문다
+  it.runIf(hasSvn)("svn_log: 작업 복사본이 받기 전의 서버 커밋도 보이고, 아직 없다고 표시한다", async () => {
     const { repo, ctx, utf8 } = workingCopy();
     const other = tmp("svnmcp-svnwc2-");
     // guard-ok: 테스트가 임시 저장소에서 svn을 돌린다. 비밀을 쓰지 않고 밖으로 나가지 않는다
@@ -69,7 +69,7 @@ describe("svn 도구 (R104)", () => {
     expect((await svnLog.run({ count: 1 }, ctx)).split("\n")[0]).toMatch(/^r2 .*어제 올린 커밋/);
   });
 
-  it.runIf(hasSvn)("svn_log: 다 받아 둔 작업 복사본이면 표시도 안내 줄도 없다 (R158)", async () => {
+  it.runIf(hasSvn)("svn_log: 다 받아 둔 작업 복사본이면 표시도 안내 줄도 없다", async () => {
     const { ctx } = workingCopy();
     expect(await svnLog.run({ count: 5 }, ctx)).toMatch(/^r1 \d{4}-\d{2}-\d{2} \S+ 한글 커밋 메시지, 첫 커밋$/);
   });
@@ -81,10 +81,10 @@ describe("svn 도구 (R104)", () => {
     expect(out).toContain('+const added = "바뀐 줄 추가";'); // 내용의 한글은 그대로
   });
 
-  it.runIf(hasSvn)("path로 좁힐 수 있고, 작업 폴더 밖 경로는 거부한다 (R4)", async () => {
+  it.runIf(hasSvn)("path로 좁힐 수 있고, 작업 폴더 밖 경로는 거부한다", async () => {
     const { ctx } = workingCopy();
     expect(await svnDiff.run({ path: "note.txt" }, ctx)).toContain('+const added = "바뀐 줄 추가";');
-    // 정말 좁혀지는지: note.txt만 물었는데 다른 파일이 나오면 path를 버리고 폴더 전체를 본 것이다 (R158 변이 검증)
+    // 정말 좁혀지는지: note.txt만 물었는데 다른 파일이 나오면 path를 버리고 폴더 전체를 본 것이다 (변이 검증)
     const one = await svnStatus.run({ path: "note.txt" }, ctx);
     expect(one).toMatch(/note\.txt/);
     expect(one).not.toContain("새파일.txt");
@@ -100,13 +100,13 @@ describe("svn 도구 (R104)", () => {
   });
 
   // 알 수 없는 svn 오류는 svn이 한 말을 그대로 앞에 둔다 — 실행한 명령줄("Command failed: svn …")이 앞을 가리면
-  // 모델이 오류 코드를 못 읽는다 (R158 변이 검증)
+  // 모델이 오류 코드를 못 읽는다 (변이 검증)
   it.runIf(hasSvn)("모르는 svn 오류는 svn의 메시지로 시작한다", async () => {
     const { ctx } = workingCopy();
     await expect(svnDiff.run({ revision: "99" }, ctx)).rejects.toThrow(/^svn: E160006/);
   });
 
-  it("리비전 형식을 검사한다 — 옵션으로 해석될 값은 거부 (R4)", () => {
+  it("리비전 형식을 검사한다 — 옵션으로 해석될 값은 거부", () => {
     for (const ok of ["7800", "HEAD", "BASE", "COMMITTED", "PREV", "{2026-11-01}"]) {
       expect(svnDiff.input.safeParse({ revision: ok }).success, ok).toBe(true);
     }
@@ -269,9 +269,8 @@ describe("localDate", () => {
   });
 });
 
-// R141: git과 같이 맞췄다 (R140). svn은 메시지 매칭에 오류 코드(E155007 등)를 함께 써서
-// git보다 단단했지만, 코드 없이 문구만 보는 자리가 있어 같은 구멍이 남아 있었다
-describe("svn에 넘기는 환경 (R141)", () => {
+// svn에는 허용 목록의 환경변수만 넘기고, 메시지는 영어로 고정한다 (오류 매칭이 영어 문구에 기대는 자리가 있다)
+describe("svn에 넘기는 환경", () => {
   it("메시지를 영어로 고정한다 — gettext는 LANGUAGE를 LC_ALL보다 먼저 본다", () => {
     const e = svnEnv({ LANG: "ko_KR.UTF-8", LC_ALL: "ko_KR.UTF-8", LANGUAGE: "ko", PATH: "/usr/bin" });
     expect(e.LC_ALL).toBe("C.UTF-8"); // C의 영어 메시지 + UTF-8 파일 이름
@@ -279,7 +278,7 @@ describe("svn에 넘기는 환경 (R141)", () => {
     expect(e.LANGUAGE).toBe("");
   });
 
-  it("비밀을 svn에 넘기지 않는다 — 전에는 환경을 통째로 넘겼다 (R7)", () => {
+  it("비밀을 svn에 넘기지 않는다 — 전에는 환경을 통째로 넘겼다", () => {
     const e = svnEnv({
       ANTHROPIC_API_KEY: "sk-ant-비밀",
       TELEGRAM_BOT_TOKEN: "토큰",
