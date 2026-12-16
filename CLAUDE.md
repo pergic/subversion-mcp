@@ -5,9 +5,11 @@ Read-only MCP server for SVN working copies. The svn tools of [foreman-agent](ht
 ## Commands
 
 ```
-npm test            # vitest. Uses the real svn CLI on temporary repositories; svn tests are skipped (not failed) when svn is missing
+npm test            # vitest (~15s). Real svn CLI on temporary repositories; svn tests are skipped when svn is missing (REQUIRE_SVN=1 makes that a failure, as in CI)
 npm run typecheck
 npm run build       # esbuild → build/index.mjs (the npm bin)
+npm run smoke       # starts build/index.mjs and talks MCP over stdio with no dev dependencies (Node 20 check)
+npm run test:mutation  # Stryker (~9 min). Report in reports/mutation/. Fails under 85%
 npm run dev         # run from source
 ```
 
@@ -17,6 +19,8 @@ npm run dev         # run from source
 - `src/server.ts`: wraps tools as MCP tools; errors come back as `isError` results, never thrown
 - `src/root.ts`: working folder = `--root` > `SVN_MCP_ROOT` > cwd (clients launch servers in the project folder)
 - `src/paths.ts`: keeps paths inside the root, blocks `.env`/keys/`.git`. `src/env.ts`: env allow-list for the svn child process
+- `test/helpers.ts`: `hasSvn`, `tmp`, `message` (commit messages via UTF-8 file). `test/svn-errors.test.ts` mocks `run` for error paths and odd XML, and snapshots the tool schemas (`npx vitest -u` after an intended change)
+- `.github/workflows/ci.yml`: tests on Ubuntu/macOS/Windows with real svn (Node 24; Ubuntu also 22, 26) + Node 20 smoke of the packed package. `mutation.yml`: weekly/manual Stryker
 
 ## Rules
 
@@ -32,11 +36,16 @@ npm run dev         # run from source
 
 1. ✅ Extract from foreman
 2. ✅ English descriptions; `svn_info`, `svn_blame`, `svn_cat`; `svn_log` filters (author, query, since, until)
-3. ⬜ Verification: mutation testing, CI on Ubuntu/macOS/Windows with real svn, Node 20 check
+3. ✅ Verification: mutation score 68.9% → 95.6% (Stryker, 727 mutants), CI workflows written (not yet run: no GitHub repo/remote), Node 20 smoke passes locally
 4. ⬜ Release: README (Korean + English, kordoc-style), npm publish (user runs `npm login`), MCP registry, install buttons
 
 ## Findings worth remembering
 
+- Node versions: the server runs on Node 20 (MCP SDK needs >=20), but vitest 5 and Stryker need Node 22.12+. So tests run on 22+, and Node 20 is checked by `scripts/smoke.mjs` against the packed package. `.node-version` is for development (24)
+- svn sleeps up to 1s after checkout/update/commit so timestamps differ. `test/helpers.ts` turns it off for fixtures (110s → 7s); fixtures always rewrite files with a different size
+- TypeScript 7 has no JS API, so Stryker's tsconfig preprocessor breaks: `stryker.config.json` points `tsconfigFile` at a file that does not exist
+- Windows svn reads `-m` in the system code page (CI is CP1252: no Korean). Test commits pass messages with `-F file --encoding UTF-8`
+- Surviving mutants left on purpose: `?? "?"` fallbacks the real svn never hits, Windows-only `toLowerCase` in `safePath` (covered by Windows CI), `.trim()` before `Number()`, `realExisting` fallbacks, `until` re-check (svn's range already excludes)
 - `svn log -l N --search X` applies the limit **before** filtering, and `--search` matches whole fields (not substrings). Filters therefore scan the newest 1000 commits and match in code
 - `svn log` without `-r` stops at the working copy's BASE: commits made after the last update are missing. Always `-r HEAD:...`
 - `svn blame --xml` has no line text; text comes from `svn cat` at the same revision

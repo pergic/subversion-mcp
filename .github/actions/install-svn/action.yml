@@ -1,0 +1,25 @@
+name: Install Subversion
+description: Puts svn and svnadmin on PATH (apt on Linux, Homebrew on macOS, SlikSVN on Windows)
+
+runs:
+  using: composite
+  steps:
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -y -q subversion
+    - if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        command -v svn > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install subversion
+    # SlikSVN은 svn·svnadmin이 든 명령줄 배포판이다. 설치 프로그램이 바꾼 PATH는 다음 단계에 보이지 않아 직접 넣는다
+    - if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        choco install sliksvn -y --no-progress
+        "C:\Program Files\SlikSvn\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+    - shell: bash
+      run: |
+        svn --version --quiet
+        svnadmin --version --quiet

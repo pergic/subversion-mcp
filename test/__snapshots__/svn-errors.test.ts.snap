@@ -1,0 +1,169 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`도구 정의 > 이름, 설명, 입력 스키마 1`] = `
+[
+  {
+    "description": "List uncommitted changes in the SVN working copy (modified, added, deleted, unversioned files). Use it for 'what was I changing?' or 'are there local changes?'. Local only, no server access. See the content of a change with svn_diff.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "Only this file or folder, relative to the working copy root (use /)",
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "svn_status",
+  },
+  {
+    "description": "List commits (revision, date, author, message) from the repository server, newest first. Use it to summarize recent changes, see a file's history, or find who committed what and when. Shows the server's latest commits; ones newer than the working copy (not yet \`svn update\`d) are marked, because their code is not in the local files yet. Needs the server — if it is unreachable, use svn_status and svn_diff.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "description": "Only commits by this author (case-insensitive, partial match)",
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+        },
+        "count": {
+          "description": "How many commits to return. Default 10, max 100",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "path": {
+          "description": "Only commits that touched this file or folder, relative to the working copy root (use /)",
+          "type": "string",
+        },
+        "query": {
+          "description": "Only commits whose message contains this text (case-insensitive)",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+        },
+        "since": {
+          "description": "Only commits on or after this day, YYYY-MM-DD",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": "string",
+        },
+        "until": {
+          "description": "Only commits on or before this day, YYYY-MM-DD",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "svn_log",
+  },
+  {
+    "description": "Show changes as a unified diff. By default: uncommitted local changes (no server access). With revision: compare that revision with the working copy. Narrow it with path.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "Only this file or folder, relative to the working copy root (use /)",
+          "type": "string",
+        },
+        "revision": {
+          "description": "Compare this revision with the working copy. e.g. 1200, HEAD, {2026-11-01}",
+          "pattern": "^(\\d+|HEAD|BASE|COMMITTED|PREV|\\{\\d{4}-\\d{2}-\\d{2}\\})$",
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "svn_diff",
+  },
+  {
+    "description": "Show where the working copy points (repository URL, branch path) and how up to date it is: the revision it was updated to, and how many commits the server has beyond that. Use it first when unsure which branch this is, or whether local files are behind the server.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "A file or folder to describe instead of the root, relative to the working copy root (use /)",
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "name": "svn_info",
+  },
+  {
+    "description": "Show who last changed each line of a file, in which revision and when (svn blame). Use it to find why a line looks the way it does: blame the lines, then read that revision's message with svn_log or its change with svn_diff. Reads the committed version (BASE by default), so uncommitted edits are not included. Needs the server for history.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "endLine": {
+          "description": "Last line to show. Default start + 399",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "path": {
+          "description": "The file to blame, relative to the working copy root (use /)",
+          "type": "string",
+        },
+        "revision": {
+          "description": "Blame the file as of this revision. Default BASE (what the working copy was updated to)",
+          "pattern": "^(\\d+|HEAD|BASE|COMMITTED|PREV|\\{\\d{4}-\\d{2}-\\d{2}\\})$",
+          "type": "string",
+        },
+        "startLine": {
+          "description": "First line to show (1-based). Default 1",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "required": [
+        "path",
+      ],
+      "type": "object",
+    },
+    "name": "svn_blame",
+  },
+  {
+    "description": "Show a file's content as of a revision: BASE (the pristine copy before your local edits, offline), a past revision, or HEAD (the server's latest, which may not be in the working copy yet). Use it to compare old and new code or read code from a commit not yet updated locally.",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "endLine": {
+          "description": "Last line to show. Default start + 399",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer",
+        },
+        "path": {
+          "description": "The file to show, relative to the working copy root (use /)",
+          "type": "string",
+        },
+        "revision": {
+          "description": "Which version. Default BASE. e.g. 1200, HEAD, PREV, {2026-11-01}",
+          "pattern": "^(\\d+|HEAD|BASE|COMMITTED|PREV|\\{\\d{4}-\\d{2}-\\d{2}\\})$",
+          "type": "string",
+        },
+        "startLine": {
+          "description": "First line to show (1-based). Default 1",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer",
+        },
+      },
+      "required": [
+        "path",
+      ],
+      "type": "object",
+    },
+    "name": "svn_cat",
+  },
+]
+`;

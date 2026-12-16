@@ -1,22 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { safeEnv } from "../src/env.js";
 import { localDate, svnBlame, svnCat, svnDiff, svnEnv, svnInfo, svnLog, svnStatus } from "../src/svn.js";
+import { hasSvn, message, tmp } from "./helpers.js";
 
-// R104: SVN 작업 복사본에서 쓸 읽기 도구. svn 클라이언트가 없는 CI에서도 돌아야 하므로
-// 실제 작업 복사본이 필요한 검사는 건너뛰고, 건너뛴 것을 숨기지 않는다
-const hasSvn = (() => {
-  try {
-    execFileSync("svn", ["--version", "--quiet"], { stdio: "ignore", timeout: 20_000 });
-    return true;
-  } catch {
-    return false;
-  }
-})();
-
-const tmp = (prefix: string) => realpathSync.native(mkdtempSync(path.join(os.tmpdir(), prefix)));
+// R104: SVN 작업 복사본에서 쓸 읽기 도구. svn 클라이언트가 없으면 실제 작업 복사본이 필요한 검사는
+// 건너뛰고, 건너뛴 것을 숨기지 않는다 (helpers.ts의 hasSvn)
 
 // 로컬 저장소를 만들어 작업 복사본을 체크아웃한다. 서버가 없어도 svn_log까지 검사할 수 있다
 function workingCopy() {
@@ -33,9 +24,8 @@ function workingCopy() {
   // 한글 커밋 메시지와 한글 내용: CP949로 깨지지 않는지가 이 도구의 핵심 위험이다
   writeFileSync(path.join(wc, "note.txt"), '// note\nconst msg = "처음 내용";\n');
   svn("add", "note.txt");
-  // svn은 Windows에서 인자를 시스템 코드페이지(CP949)로 넘긴다. em dash처럼 거기 없는 글자는 "?"가 된다
-  // — 읽기 도구에는 영향이 없다(XML은 UTF-8). 픽스처 메시지는 CP949 안의 글자만 쓴다
-  svn("commit", "-m", "한글 커밋 메시지, 첫 커밋", "--non-interactive");
+  // 메시지는 파일로 넘긴다 — Windows의 svn은 -m을 시스템 코드페이지로 읽는다 (helpers.ts의 message)
+  svn("commit", ...message("한글 커밋 메시지, 첫 커밋"), "--non-interactive");
   // svn log는 작업 복사본의 BASE 리비전까지만 본다. 갓 체크아웃한 WC는 BASE가 r0이라 로그가 빈다
   svn("update", "--non-interactive");
   writeFileSync(path.join(wc, "note.txt"), '// note\nconst msg = "처음 내용";\nconst added = "바뀐 줄 추가";\n');
@@ -67,7 +57,7 @@ describe("svn 도구 (R104)", () => {
     execFileSync("svn", ["checkout", `file:///${repo}`, other, "--non-interactive"], { stdio: "ignore", timeout: 20_000 });
     writeFileSync(path.join(other, "어제.txt"), "x\n");
     svn2("add", "어제.txt");
-    svn2("commit", "-m", "어제 올린 커밋", "--non-interactive");
+    svn2("commit", ...message("어제 올린 커밋"), "--non-interactive");
     const out = await svnLog.run({ count: 5 }, ctx);
     expect(out.split("\n")).toEqual([
       expect.stringMatching(/^r2 \d{4}-\d{2}-\d{2} \S+ 어제 올린 커밋 \(not in working copy yet\)$/),
@@ -305,10 +295,149 @@ describe("svn에 넘기는 환경 (R141)", () => {
     expect(e.APPDATA).toBe("C:/Users/me/AppData/Roaming");
   });
 
+  // 허용 목록 전체. 하나라도 빠지면 어느 OS·환경에서 svn이 뜨지 않거나 인증을 못 한다
+  it("허용 목록의 이름은 모두 넘기고, 대소문자는 가리지 않는다 (Windows는 Path)", () => {
+    const names = [
+      "PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TMPDIR", "TZ", "CI",
+      "USERPROFILE", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "APPDATA", "LOCALAPPDATA",
+      "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "HOMEDRIVE", "HOMEPATH", "SYSTEMDRIVE", "NUMBER_OF_PROCESSORS",
+      "SVN_SSH", "SSH_AUTH_SOCK", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
+    ];
+    const e = safeEnv(Object.fromEntries(names.map(n => [n, `v-${n}`])));
+    expect(e).toEqual({ NO_COLOR: "1", FORCE_COLOR: "0", ...Object.fromEntries(names.map(n => [n, `v-${n}`])) });
+    expect(safeEnv({ Path: "C:/bin", SystemRoot: "C:/Windows", https_proxy: "http://p" })).toEqual({
+      NO_COLOR: "1", FORCE_COLOR: "0", Path: "C:/bin", SystemRoot: "C:/Windows", https_proxy: "http://p",
+    });
+    expect(safeEnv({ PATH: undefined })).toEqual({ NO_COLOR: "1", FORCE_COLOR: "0" });
+  });
+
   // svn+ssh:// 저장소와 프록시 뒤의 회사망. 이게 빠지면 svn_log만 연결 실패로 보인다
   it("svn+ssh와 프록시에 필요한 값은 넘긴다", () => {
     const e = svnEnv({ SVN_SSH: "ssh -i key", SSH_AUTH_SOCK: "/tmp/agent.sock", HTTPS_PROXY: "http://proxy:8080", NODE_OPTIONS: "--require x" });
     expect([e.SVN_SSH, e.SSH_AUTH_SOCK, e.HTTPS_PROXY]).toEqual(["ssh -i key", "/tmp/agent.sock", "http://proxy:8080"]);
     expect(e.NODE_OPTIONS).toBeUndefined(); // --require로 코드를 끼워 넣을 수 있다
+  });
+});
+
+// 변이 테스트(Stryker)에서 살아남은 변이를 잡으려고 더한 검사들. 느슨한 정규식이 놓치던 것을 정확히 맞춘다
+describe("출력을 정확히", () => {
+  const sh = (wc: string, ...a: string[]) => execFileSync("svn", [...a, "--non-interactive"], { cwd: wc, stdio: "ignore", timeout: 20_000 });
+
+  it.runIf(hasSvn)("svn_status: 상태마다 한 글자, 속성 변경은 둘째 칸", async () => {
+    const { wc, ctx } = history();
+    for (const f of ["b.txt", "c.txt", "f.txt"]) writeFileSync(path.join(wc, f), `${f}\n`);
+    sh(wc, "add", "b.txt", "c.txt", "f.txt");
+    sh(wc, "commit", "-m", "more");
+    sh(wc, "update");
+    sh(wc, "rm", "b.txt"); // D
+    rmSync(path.join(wc, "c.txt")); // ! (svn 모르게 지움)
+    writeFileSync(path.join(wc, "d.txt"), "d\n");
+    sh(wc, "add", "d.txt"); // A
+    writeFileSync(path.join(wc, "e.txt"), "e\n"); // ?
+    sh(wc, "rm", "f.txt");
+    writeFileSync(path.join(wc, "f.txt"), "new f\n");
+    sh(wc, "add", "f.txt"); // R
+    sh(wc, "propset", "note", "x", "app.txt"); // 내용은 그대로, 속성만 바뀜
+    expect((await svnStatus.run({}, ctx)).split("\n").sort()).toEqual([
+      " M app.txt (normal)",
+      "!  c.txt (missing)",
+      "?  e.txt",
+      "A  d.txt (added)",
+      "D  b.txt (deleted)",
+      "R  f.txt (replaced)",
+    ]);
+  });
+
+  it.runIf(hasSvn)("svn_status: 바뀐 게 없으면 그렇게 말하고, path '.'은 루트다", async () => {
+    const { ctx } = history();
+    expect(await svnStatus.run({}, ctx)).toBe("(no changes)");
+    expect(await svnStatus.run({ path: "." }, ctx)).toBe("(no changes)");
+    expect(await svnDiff.run({}, ctx)).toBe("(no changes)");
+  });
+
+  // svn의 XML은 <, >, &, '를 이스케이프한다. &amp;는 마지막에 풀어야 "&lt;"라는 글자가 "<"가 되지 않는다
+  it.runIf(hasSvn)("XML 이스케이프를 푼다 — 커밋 메시지와 파일 이름", async () => {
+    const { wc, ctx } = history();
+    writeFileSync(path.join(wc, "app.txt"), "changed\n");
+    sh(wc, "commit", ...message(`Fix <tag> & "q" 'a' &lt;`));
+    sh(wc, "update");
+    expect(await svnLog.run({ count: 1 }, ctx)).toMatch(/^r6 \d{4}-\d{2}-\d{2} \S+ Fix <tag> & "q" 'a' &lt;$/);
+    writeFileSync(path.join(wc, "a&b'c.txt"), "x\n");
+    expect(await svnStatus.run({}, ctx)).toBe("?  a&b'c.txt");
+  });
+
+  it.runIf(hasSvn)("svn_log: 메시지는 첫 줄만, 앞뒤 빈 줄은 뺀다", async () => {
+    const { wc, ctx } = history();
+    writeFileSync(path.join(wc, "app.txt"), "changed\n");
+    sh(wc, "commit", ...message("\n  Title line\nbody line\n"));
+    expect(await svnLog.run({ count: 1 }, ctx)).toMatch(/^r6 \S+ \S+ Title line \(not in working copy yet\)\n/);
+  });
+
+  it.runIf(hasSvn)("svn_info: 파일을 물으면 저장소 안 경로가 그 파일이다", async () => {
+    const { ctx } = history();
+    const out = await svnInfo.run({ path: "app.txt" }, ctx);
+    expect(out).toMatch(/^url: file:\/\/\/.*\/app\.txt$/m);
+    expect(out).toContain("path in repository: /app.txt");
+  });
+
+  it.runIf(hasSvn)("svn_cat: 끝 줄바꿈이 없는 파일의 마지막 줄도 보인다", async () => {
+    const { wc, ctx } = history();
+    writeFileSync(path.join(wc, "app.txt"), "a\nb");
+    sh(wc, "commit", "-m", "no eol");
+    sh(wc, "update");
+    expect(await svnCat.run({ path: "app.txt" }, ctx)).toBe("    1\ta\n    2\tb");
+    expect(await svnCat.run({ path: "app.txt", startLine: 3 }, ctx)).toBe("(no lines in that range)");
+  });
+
+  it.runIf(hasSvn)("svn_cat: endLine을 크게 줘도 한 번에 400줄까지", async () => {
+    const { wc, ctx } = history();
+    writeFileSync(path.join(wc, "app.txt"), Array.from({ length: 450 }, (_, i) => `l${i + 1}`).join("\n") + "\n");
+    sh(wc, "commit", "-m", "big");
+    sh(wc, "update");
+    const out = (await svnCat.run({ path: "app.txt", endLine: 450 }, ctx)).split("\n");
+    expect(out).toHaveLength(401);
+    expect(out.at(-2)).toBe("  400\tl400");
+    expect((await svnCat.run({ path: "app.txt", startLine: 51, endLine: 1000 }, ctx)).split("\n").at(-1)).toBe("  450\tl450");
+  });
+
+  it.runIf(hasSvn)("svn_blame: 작성자 길이가 달라도 '|'가 한 줄로 선다", async () => {
+    const { ctx } = history();
+    const lines = (await svnBlame.run({ path: "app.txt" }, ctx)).split("\n");
+    const bars = new Set(lines.map(l => l.indexOf(" | ")));
+    expect(bars.size).toBe(1);
+    // 가장 긴 줄(Alice.Kim)은 채움 없이 바로 " | "
+    expect(lines[4]).toMatch(/^ {4}5 r5 Alice\.Kim 2026-11-2\d \| Alice\.Kim: Update login copy$/);
+  });
+
+  // ~/.subversion/config의 diff-cmd는 외부 프로그램을 돌린다. --internal-diff가 그것을 끈다
+  it.runIf(hasSvn && process.platform !== "win32")("svn_diff: 사용자 설정의 diff-cmd를 쓰지 않는다", async () => {
+    const { ctx } = workingCopy();
+    const home = tmp("svnmcp-home-");
+    mkdirSync(path.join(home, ".subversion"));
+    writeFileSync(path.join(home, ".subversion", "config"), "[helpers]\ndiff-cmd = /bin/echo\n");
+    const saved = process.env.HOME;
+    process.env.HOME = home;
+    try {
+      const out = await svnDiff.run({}, ctx);
+      expect(out).toContain("--- note.txt\t(revision 1)");
+      expect(out).toContain('+const added = "바뀐 줄 추가";');
+    } finally {
+      process.env.HOME = saved;
+    }
+  });
+
+  it.runIf(hasSvn)("svn_diff: 긴 diff는 잘라서 몇 줄 더 있는지 알려 준다", async () => {
+    const { wc, ctx } = history();
+    writeFileSync(path.join(wc, "app.txt"), Array.from({ length: 400 }, (_, i) => `x${i}`).join("\n") + "\n");
+    const out = (await svnDiff.run({}, ctx)).split("\n");
+    expect(out).toHaveLength(301);
+    expect(out.at(-1)).toMatch(/^\.\.\. \(\d+ more lines; narrow it with path\)$/);
+  });
+
+  it("날짜는 YYYY-MM-DD 그대로만", () => {
+    for (const bad of ["x2026-11-01", "2026-11-01x", "202a-11-01", "2026-1a-01", "2026-11-0a", "026-11-01", "2026-11-1"]) {
+      expect(svnLog.input.safeParse({ until: bad }).success, bad).toBe(false);
+    }
+    expect(svnLog.input.safeParse({ since: "2026-11-01", until: "2026-11-30" }).success).toBe(true);
   });
 });

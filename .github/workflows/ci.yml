@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 실제 svn으로 전체 테스트. vitest 5는 Node 22.12 이상이라 테스트는 22부터 돈다 (Node 20은 아래 smoke)
+  test:
+    name: test (${{ matrix.os }}, Node ${{ matrix.node }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [24]
+        include:
+          - { os: ubuntu-latest, node: 22 }
+          - { os: ubuntu-latest, node: 26 }
+    runs-on: ${{ matrix.os }}
+    env:
+      # svn이 없으면 테스트가 건너뛰는 대신 실패한다 (test/helpers.ts)
+      REQUIRE_SVN: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - uses: ./.github/actions/install-svn
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: node scripts/smoke.mjs build/index.mjs
+
+  # Node 20: 사용자가 설치하는 것과 같게 확인한다. 개발 도구(vitest 5, Stryker)는 Node 22+라
+  # 빌드는 Node 24에서 하고, npm pack한 꾸러미를 Node 20에서 설치해 실제 MCP 대화를 해 본다
+  node20:
+    name: smoke (${{ matrix.os }}, Node 20)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: ./.github/actions/install-svn
+      - run: npm ci
+      - run: npm run build
+      - name: Pack
+        run: echo "TGZ=$(npm pack --pack-destination "$RUNNER_TEMP" --silent)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - name: Install the package on Node 20 (engine-strict, production dependencies only)
+        run: |
+          node --version
+          mkdir -p "$RUNNER_TEMP/n20"
+          cd "$RUNNER_TEMP/n20"
+          npm init -y > /dev/null
+          npm install --engine-strict --omit=dev "$RUNNER_TEMP/$TGZ"
+      - name: Smoke test the installed server
+        run: node scripts/smoke.mjs "$RUNNER_TEMP/n20/node_modules/subversion-mcp/build/index.mjs"
