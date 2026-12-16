@@ -12,7 +12,7 @@ An MCP server that gives AI agents such as Claude Code, Cursor and VS Code six S
 [한국어](README.md) · [Tools](#tools) · [Safety](#safety) · [Verification](#verification) · [FAQ](#faq)
 
 - 🔒 **Read-only**: all six tools are `readOnlyHint`. Paths stay inside the working folder, `.env`, key files and `.git` are blocked, and nothing the model sends can become an svn option
-- 🌏 **No garbled text**: built and used daily on Korean Windows (code page CP949). Commit messages and file names are read from svn's XML output, which is always UTF-8
+- 🌏 **Any language, any code page**: commit messages and file names are read from svn's XML output, which is always UTF-8, so they survive non-UTF-8 Windows code pages (CP949, Shift-JIS, GBK, CP1252). Built and used daily on Korean Windows
 - 🔄 **Up to the server's latest commit**: left alone, `svn log` stops at your last `svn update`. This server starts from the repository's HEAD and marks the commits you have not pulled yet
 - ✅ **Verified**: tested with the real svn on Ubuntu, macOS and Windows; mutation score 95.6%
 
@@ -115,6 +115,9 @@ Windows svn receives command-line arguments in the system code page, so a path c
 
 **Q. I registered it with `npx` on Windows and the server does not start.**
 Some clients cannot run `npx` directly on Windows. Prefix it with `cmd /c`: `cmd /c npx -y subversion-mcp@latest`. For Claude Code: `claude mcp add svn -- cmd /c npx -y subversion-mcp@latest`.
+
+**Q. Does it matter which language I ask in?**
+No. The server never sees your prompt: the model turns it into tool arguments (path, revision, author, dates), and the tools' descriptions and output are in English either way. One thing to know: `svn_log`'s `query` matches the text of commit messages as written, so if your team writes commit messages in another language, give the word in that language too ("search for login or ログイン").
 
 **Q. Is it slow on a repository with tens of thousands of commits?**
 Without filters `svn_log` reads only the number of commits asked for; with filters it reads the newest 1000 and tells you to narrow the range with `since`/`until` to look further back.

@@ -12,7 +12,7 @@ Claude Code·Cursor·VS Code 같은 AI 에이전트에 Subversion(SVN) 도구 �
 [English](README-EN.md) · [Windows 설명서](docs/install-windows.md) · [macOS·Linux 설명서](docs/install-macos-linux.md) · [도구](#도구) · [안전 설계](#안전-설계) · [검증](#검증) · [자주 묻는 질문](#자주-묻는-질문)
 
 - 🔒 **읽기 전용**: 도구 여섯 개 모두 `readOnlyHint`. 경로는 작업 폴더 안으로 묶고, `.env`·키 파일·`.git`은 막고, AI가 준 값은 svn 옵션이 되지 못합니다
-- 🇰🇷 **한글이 깨지지 않습니다**: 한국어 Windows(CP949)에서 매일 쓰며 다듬었습니다. 커밋 메시지·파일 이름은 svn의 XML 출력(항상 UTF-8)으로 읽습니다
+- 🌏 **어느 언어든 깨지지 않습니다**: 커밋 메시지·파일 이름은 svn의 XML 출력(항상 UTF-8)으로 읽어서, 한국어(CP949)·일본어(Shift-JIS)·중국어(GBK) Windows에서도 깨지지 않습니다. 한국어 Windows에서 매일 쓰며 다듬었습니다
 - 🔄 **서버의 최신 커밋까지**: `svn log`는 그냥 두면 마지막 `svn update`까지만 보여 줍니다. 이 서버는 저장소 서버의 HEAD부터 보여 주고, 아직 받지 않은 커밋에 표시를 붙입니다
 - ✅ **검증**: 실제 svn으로 Ubuntu·macOS·Windows에서 테스트, 변이 테스트 점수 95.6%
 
@@ -115,6 +115,9 @@ Windows의 svn은 명령줄 인자를 시스템 코드 페이지로 받습니다
 
 **Q. Windows에서 `npx`로 등록했는데 서버가 안 뜹니다.**
 일부 클라이언트는 Windows에서 `npx`를 직접 실행하지 못합니다. `cmd /c npx -y subversion-mcp@latest`처럼 `cmd /c`를 앞에 붙이세요. Claude Code는 `claude mcp add svn -- cmd /c npx -y subversion-mcp@latest`입니다.
+
+**Q. 영어로 물어보면 결과가 달라지나요?**
+아니요. 서버는 프롬프트를 보지 않습니다. 모델이 질문을 도구 값(경로·리비전·작성자·날짜)으로 바꿔 넘기고, 도구 설명과 출력은 원래 영어입니다. 하나만 알아 두세요: `svn_log`의 `query`는 커밋 메시지에 쓰인 글자를 그대로 찾습니다. 팀이 커밋 메시지를 한국어로 쓴다면 "login이나 로그인으로 찾아줘"처럼 그 말도 같이 주세요.
 
 **Q. 커밋이 수만 개인 저장소에서 느리지 않나요?**
 `svn_log`는 거르기가 없으면 요청한 개수만, 거르기가 있으면 최신 1000개만 읽습니다. 더 오래된 커밋은 `since`·`until`로 범위를 좁히라고 알려 줍니다.

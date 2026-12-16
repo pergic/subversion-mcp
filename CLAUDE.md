@@ -20,7 +20,7 @@ npm run dev         # run from source
 - `src/root.ts`: working folder = `--root` > `SVN_MCP_ROOT` > cwd (clients launch servers in the project folder)
 - `src/paths.ts`: keeps paths inside the root, blocks `.env`/keys/`.git`. `src/env.ts`: env allow-list for the svn child process
 - `test/helpers.ts`: `hasSvn`, `tmp`, `message` (commit messages via UTF-8 file). `test/svn-errors.test.ts` mocks `run` for error paths and odd XML, and snapshots the tool schemas (`npx vitest -u` after an intended change)
-- `README.md` (Korean) and `README-EN.md` (English) carry the same VS Code/Cursor install buttons (tested). `server.json` is the MCP Registry manifest
+- `README.md` (Korean, the front page) and `README-EN.md` (English, linked from it) carry the same VS Code/Cursor install buttons (tested). `server.json` is the MCP Registry manifest
 - `docs/install-windows.md` (detailed: TortoiseSVN command-line tools, `cmd /c npx`, credentials with `--non-interactive`, proxies) and `docs/install-macos-linux.md` (Homebrew, apt, dnf, CentOS 7 limits). Korean only. Keep them in step with behavior changes
 - `.github/workflows/ci.yml`: tests on Ubuntu/macOS/Windows with real svn (Node 24; Ubuntu also 22, 26) + Node 20 smoke of the packed package (inside the macOS test job: macOS runners are scarce). `mutation.yml`: weekly/manual Stryker
 
