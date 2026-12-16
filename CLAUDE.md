@@ -21,7 +21,7 @@ npm run dev         # run from source
 - `src/paths.ts`: keeps paths inside the root, blocks `.env`/keys/`.git`. `src/env.ts`: env allow-list for the svn child process
 - `test/helpers.ts`: `hasSvn`, `tmp`, `message` (commit messages via UTF-8 file). `test/svn-errors.test.ts` mocks `run` for error paths and odd XML, and snapshots the tool schemas (`npx vitest -u` after an intended change)
 - `README.md` (Korean) and `README-EN.md` (English) carry the same VS Code/Cursor install buttons (tested). `server.json` is the MCP Registry manifest
-- `.github/workflows/ci.yml`: tests on Ubuntu/macOS/Windows with real svn (Node 24; Ubuntu also 22, 26) + Node 20 smoke of the packed package. `mutation.yml`: weekly/manual Stryker
+- `.github/workflows/ci.yml`: tests on Ubuntu/macOS/Windows with real svn (Node 24; Ubuntu also 22, 26) + Node 20 smoke of the packed package (inside the macOS test job: macOS runners are scarce). `mutation.yml`: weekly/manual Stryker
 
 ## Rules
 

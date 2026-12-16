@@ -41,15 +41,34 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node scripts/smoke.mjs build/index.mjs
+      # macOS 러너는 자주 모자라 배정을 못 받고 취소된다. 러너를 한 번만 기다리도록 Node 20 스모크도 여기서 한다
+      # (아래 node20 작업과 같은 단계)
+      - if: runner.os == 'macOS'
+        name: Pack
+        shell: bash
+        run: echo "TGZ=$(npm pack --pack-destination "$RUNNER_TEMP" --silent)" >> "$GITHUB_ENV"
+      - if: runner.os == 'macOS'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - if: runner.os == 'macOS'
+        name: Install the package on Node 20 and smoke test it
+        shell: bash
+        run: |
+          node --version
+          mkdir -p "$RUNNER_TEMP/n20"
+          (cd "$RUNNER_TEMP/n20" && npm init -y > /dev/null && npm install --engine-strict --omit=dev "$RUNNER_TEMP/$TGZ")
+          node scripts/smoke.mjs "$RUNNER_TEMP/n20/node_modules/subversion-mcp/build/index.mjs"
 
   # Node 20: 사용자가 설치하는 것과 같게 확인한다. 개발 도구(vitest 5, Stryker)는 Node 22+라
-  # 빌드는 Node 24에서 하고, npm pack한 꾸러미를 Node 20에서 설치해 실제 MCP 대화를 해 본다
+  # 빌드는 Node 24에서 하고, npm pack한 꾸러미를 Node 20에서 설치해 실제 MCP 대화를 해 본다.
+  # macOS는 위 test 작업 안에서 한다
   node20:
     name: smoke (${{ matrix.os }}, Node 20)
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
