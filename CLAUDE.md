@@ -41,6 +41,8 @@ npm run dev         # run from source
 2. ✅ English descriptions; `svn_info`, `svn_blame`, `svn_cat`; `svn_log` filters (author, query, since, until)
 3. ✅ Verification: mutation score 68.9% → 95.6% (Stryker, 727 mutants), CI green on Ubuntu/macOS/Windows + Node 20 smoke
 4. ✅ Release: README (Korean + English), install buttons, GitHub repo, npm `subversion-mcp@0.1.0`, GitHub release `v0.1.0`, MCP Registry `io.github.pergic/subversion-mcp` (all 2026-12-16)
+5. ✅ 0.1.1 (2026-12-16): svn 1.8 support (`svn_log` failed and `svn_info` had no HEAD on a real TortoiseSVN 1.8.17 install); install guides for Windows and macOS/Linux, Korean + English
+6. ✅ 0.2.0 (2026-12-16): `encoding` option for `svn_diff`, `svn_cat`, `svn_blame` (legacy-encoded sources, decided line by line). 98 tests, mutation 95.3%, CI green on all three OSes (CP949 file committed to real svn). npm, release `v0.2.0` (`f625b1a`), MCP Registry 0.2.0 latest
 
 ## Releasing
 
@@ -48,6 +50,7 @@ npm run dev         # run from source
 2. `npm login` (the user), then `npm publish` (prepublishOnly runs typecheck, tests, build). npm requires 2FA to publish. The publish is processed asynchronously: for a minute or two the registry may show only a `0.0.0-stage` placeholder, and npm clients may cache that (`--prefer-online`)
 3. `git tag vX.Y.Z && git push --tags`, then a GitHub release for the tag
 4. Run the `Publish to MCP Registry` workflow (it checks that npm's latest and the latest release are the same commit)
+5. Check CI on the release commit. A macOS job that ends as `cancelled` with "not acquired by Runner" never ran (runner capacity): `gh run rerun <id> --failed`
 
 ## Findings worth remembering
 
