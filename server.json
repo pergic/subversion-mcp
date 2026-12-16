@@ -3,7 +3,7 @@
   "name": "io.github.pergic/subversion-mcp",
   "title": "Subversion (SVN)",
   "description": "Read-only SVN tools: status, diff, log with filters, info, blame and cat for a working copy.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "websiteUrl": "https://github.com/pergic/subversion-mcp",
   "repository": {
     "url": "https://github.com/pergic/subversion-mcp",
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "subversion-mcp",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

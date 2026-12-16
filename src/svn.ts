@@ -68,6 +68,14 @@ const attr = (xml: string, name: string): string | undefined => {
   return m ? unxml(m[1]!) : undefined;
 };
 
+// The revision of `svn info --xml` (the working copy's, or the server's with -r HEAD).
+// Not `svn info --show-item revision`: --show-item is svn 1.9+, and 1.8 clients are still common on Windows
+// (with 1.8, svn_log failed outright and svn_info could not read HEAD — found on a real 1.8.17 install)
+async function infoRevision(ctx: ToolContext, path: string | undefined, revision?: string) {
+  const xml = await svn(ctx, ["info", "--xml", ...(revision ? ["-r", revision] : [])], target(ctx, path));
+  return Number(attr(/<entry\b[^>]*>/.exec(xml)?.[0] ?? "", "revision")) || 0;
+}
+
 // Paths must stay inside the working folder (safePath also blocks .env, keys, .git).
 // They go after `--` so a value starting with "-" can never become an option.
 // svn reads the last "@" in a path as a peg revision — "a@b.txt" would mean "a" at revision "b.txt".
@@ -155,7 +163,7 @@ export const svnLog = defineTool({
     const out = await svn(ctx, ["log", "--xml", "-r", range, `-l${filtered ? SCAN : count}`], target(ctx, path));
     // BASE comes from local metadata (no server call). Newer commits are not in the local files —
     // without that note an agent goes looking for "the code changed in r1205" and cannot find it
-    const base = Number((await svn(ctx, ["info", "--show-item", "revision"], target(ctx, path))).trim()) || 0;
+    const base = await infoRevision(ctx, path);
     const a = author?.toLowerCase();
     const q = query?.toLowerCase();
     const entries: string[] = [];
@@ -227,7 +235,7 @@ export const svnInfo = defineTool({
     ];
     // HEAD needs the server. Not reaching it is common (VPN off) — report what is known locally instead of failing
     try {
-      const head = Number((await svn(ctx, ["info", "--show-item", "revision", "-r", "HEAD"], target(ctx, path))).trim());
+      const head = await infoRevision(ctx, path, "HEAD");
       lines.push(
         head > base
           ? `server HEAD: r${head} — working copy is behind; repository revisions after r${base} are not in the local files (svn log shows them)`

@@ -54,6 +54,7 @@ npm run dev         # run from source
 - TypeScript 7 has no JS API, so Stryker's tsconfig preprocessor breaks: `stryker.config.json` points `tsconfigFile` at a file that does not exist
 - Windows svn reads `-m` in the system code page (CI is CP1252: no Korean). Test commits pass messages with `-F file --encoding UTF-8`
 - Surviving mutants left on purpose: `?? "?"` fallbacks the real svn never hits, Windows-only `toLowerCase` in `safePath` (covered by Windows CI), `.trim()` before `Number()`, `realExisting` fallbacks, `until` re-check (svn's range already excludes)
+- Support svn 1.8: Windows PCs still run old TortoiseSVN (a real 1.8.17 install broke `svn_log` via `--show-item`, which is 1.9+). Read revisions from `svn info --xml`. `test/svn-errors.test.ts` pins the set of options the tools use
 - `svn log -l N --search X` applies the limit **before** filtering, and `--search` matches whole fields (not substrings). Filters therefore scan the newest 1000 commits and match in code
 - `svn log` without `-r` stops at the working copy's BASE: commits made after the last update are missing. Always `-r HEAD:...`
 - `svn blame --xml` has no line text; text comes from `svn cat` at the same revision

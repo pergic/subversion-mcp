@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { svnTools } from "./svn.js";
 import type { Tool } from "./types.js";
 
-export const SERVER_INFO = { name: "subversion-mcp", version: "0.1.0" };
+export const SERVER_INFO = { name: "subversion-mcp", version: "0.1.1" };
 
 // svn_status·svn_diff는 작업 복사본만 읽는다. 나머지는 저장소 서버에 물을 수 있다 (log, info의 HEAD, blame, cat -r HEAD)
 const LOCAL_ONLY = new Set(["svn_status", "svn_diff"]);

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { svnBlame, svnDiff, svnInfo, svnLog, svnStatus, svnTools } from "../src/svn.js";
+import { svnBlame, svnCat, svnDiff, svnInfo, svnLog, svnStatus, svnTools } from "../src/svn.js";
 import { run } from "../src/util.js";
 import { tmp } from "./helpers.js";
 
@@ -13,6 +13,8 @@ const ctx = { workspaceRoot: tmp("svnmcp-mock-") };
 // execFile이 실패하면 stderr를 단 Error를 던진다
 const failure = (stderr: string, message = "Command failed: svn ...") => Object.assign(new Error(message), { stderr });
 const ok = (stdout: string, stderr = "") => Promise.resolve({ stdout, stderr });
+// `svn info --xml`의 리비전 (작업 복사본 것, 또는 -r HEAD일 때 서버 것)
+const revision = (n: number) => ok(`<info><entry kind="dir" path="." revision="${n}"></entry></info>`);
 const errorOf = (p: Promise<unknown>): Promise<Error> =>
   p.then(
     () => {
@@ -82,13 +84,13 @@ describe("svn 오류를 다음 행동을 알려 주는 말로 바꾼다", () => 
   it("svn_log: 1000개를 다 보고도 모자라면 범위를 좁히라고 알린다", async () => {
     const entry = (r: number) => `<logentry revision="${r}"><author>bob</author><date>2026-11-01T03:00:00.000000Z</date><msg>m</msg></logentry>`;
     const xml = `<log>${Array.from({ length: 1000 }, (_, i) => entry(2000 - i)).join("")}</log>`;
-    mockRun.mockImplementation(async (_c: string, args: string[]) => (args[0] === "log" ? { stdout: xml, stderr: "" } : { stdout: "2000\n", stderr: "" }));
+    mockRun.mockImplementation(async (_c: string, args: string[]) => (args[0] === "log" ? { stdout: xml, stderr: "" } : { stdout: '<info><entry revision="2000"></entry></info>', stderr: "" }));
     const NOTE = "(searched only the latest 1000 commits in this range; narrow it with since/until to look further back)";
     expect(await svnLog.run({ author: "alice" }, ctx)).toBe(`(no matching commits)\n${NOTE}`);
     expect((await svnLog.run({ author: "bob", count: 3 }, ctx)).split("\n")).toHaveLength(3); // 찾았으면 안내 없음
     // 999개면 범위 안의 커밋을 다 본 것이다
     const short = `<log>${Array.from({ length: 999 }, (_, i) => entry(2000 - i)).join("")}</log>`;
-    mockRun.mockImplementation(async (_c: string, args: string[]) => (args[0] === "log" ? { stdout: short, stderr: "" } : { stdout: "2000\n", stderr: "" }));
+    mockRun.mockImplementation(async (_c: string, args: string[]) => (args[0] === "log" ? { stdout: short, stderr: "" } : { stdout: '<info><entry revision="2000"></entry></info>', stderr: "" }));
     expect(await svnLog.run({ author: "alice" }, ctx)).toBe("(no matching commits)");
   });
 
@@ -108,9 +110,9 @@ describe("svn 오류를 다음 행동을 알려 주는 말로 바꾼다", () => 
 
   it("svn_info: 저장소 루트 자체면 경로는 /, 루트를 모르면 그 줄들을 뺀다", async () => {
     const info = (inner: string) => ok(`<info><entry path="." revision="3">${inner}<commit revision="3"><author>a</author><date>2026-11-01T03:00:00Z</date></commit></entry></info>`);
-    mockRun.mockReturnValueOnce(info("<url>file:///r</url><repository><root>file:///r</root></repository>")).mockReturnValueOnce(ok("3\n"));
+    mockRun.mockReturnValueOnce(info("<url>file:///r</url><repository><root>file:///r</root></repository>")).mockReturnValueOnce(revision(3));
     expect(await svnInfo.run({}, ctx)).toContain("path in repository: /\n");
-    mockRun.mockReturnValueOnce(info("<url>file:///r</url>")).mockReturnValueOnce(ok("3\n"));
+    mockRun.mockReturnValueOnce(info("<url>file:///r</url>")).mockReturnValueOnce(revision(3));
     const out = await svnInfo.run({}, ctx);
     expect(out).not.toContain("repository root");
     expect(out).toContain("server HEAD: r3 — up to date");
@@ -158,24 +160,24 @@ describe("svn XML 읽기 (모의 출력)", () => {
   });
 
   it("svn_log: CRLF 메시지(Windows)도 첫 줄만", async () => {
-    mockRun.mockReturnValueOnce(ok('<log><logentry revision="3"><author>a</author><date>2026-11-01T03:00:00Z</date><msg>Title\r\nbody\r\n</msg></logentry></log>')).mockReturnValueOnce(ok("3\n"));
+    mockRun.mockReturnValueOnce(ok('<log><logentry revision="3"><author>a</author><date>2026-11-01T03:00:00Z</date><msg>Title\r\nbody\r\n</msg></logentry></log>')).mockReturnValueOnce(revision(3));
     expect(await svnLog.run({}, ctx)).toMatch(/^r3 \S+ a Title$/);
   });
 
   it("svn_log: 빠진 필드는 ?·빈 값으로", async () => {
-    mockRun.mockReturnValueOnce(ok("<log><logentry></logentry></log>")).mockReturnValueOnce(ok("0\n"));
+    mockRun.mockReturnValueOnce(ok("<log><logentry></logentry></log>")).mockReturnValueOnce(revision(0));
     expect(await svnLog.run({}, ctx)).toBe("r?  ? ");
   });
 
   it("svn_log: 1000번째에서 count를 채우면 안내가 붙지 않는다", async () => {
     const entry = (r: number, who: string) => `<logentry revision="${r}"><author>${who}</author><date>2026-11-01T03:00:00Z</date><msg>m</msg></logentry>`;
     const xml = `<log>${Array.from({ length: 1000 }, (_, i) => entry(2000 - i, i === 999 ? "zed" : "bob")).join("")}</log>`;
-    mockRun.mockImplementation(async (_c: string, args: string[]) => (args[0] === "log" ? { stdout: xml, stderr: "" } : { stdout: "2000\n", stderr: "" }));
+    mockRun.mockImplementation(async (_c: string, args: string[]) => (args[0] === "log" ? { stdout: xml, stderr: "" } : { stdout: '<info><entry revision="2000"></entry></info>', stderr: "" }));
     expect(await svnLog.run({ author: "zed", count: 1 }, ctx)).toMatch(/^r1001 \S+ zed m$/);
   });
 
   it("svn_info: 루트·커밋 정보가 없으면 그 줄은 빼거나 ?로", async () => {
-    mockRun.mockReturnValueOnce(ok('<info><entry revision="7"></entry></info>')).mockReturnValueOnce(ok("9\n"));
+    mockRun.mockReturnValueOnce(ok('<info><entry revision="7"></entry></info>')).mockReturnValueOnce(revision(9));
     expect(await svnInfo.run({}, ctx)).toBe(
       [
         "url: ?",
@@ -199,6 +201,26 @@ describe("svn XML 읽기 (모의 출력)", () => {
     const msg = (r: { success: boolean; error?: { issues: { message: string }[] } }) => r.error?.issues[0]?.message;
     expect(msg(svnLog.input.safeParse({ since: "x" }))).toBe("Use YYYY-MM-DD");
     expect(msg(svnDiff.input.safeParse({ revision: "-x" }))).toBe("Use a revision number, HEAD, BASE, COMMITTED, PREV, or {YYYY-MM-DD}");
+  });
+});
+
+// svn 1.8도 아직 흔하다 (Windows의 오래된 TortoiseSVN). 1.9 이후에 생긴 옵션을 쓰면 그 PC에서 도구가 실패한다.
+// --show-item(1.9+)을 써서 svn 1.8.17에서 svn_log가 통째로 실패한 적이 있다
+describe("svn 1.8에서도 도는 옵션만 쓴다", () => {
+  it("도구 여섯이 svn에 주는 옵션은 모두 1.8에 있다", async () => {
+    mockRun.mockImplementation(async (_c: string, args: string[]) => ({
+      stdout: args[0] === "info" ? '<info><entry revision="5"><url>file:///r</url></entry></info>' : args[0] === "log" ? "<log></log>" : "",
+      stderr: "",
+    }));
+    await svnStatus.run({}, ctx);
+    await svnDiff.run({ revision: "3" }, ctx);
+    await svnLog.run({ author: "a", since: "2026-11-01", until: "2026-11-30" }, ctx);
+    await svnInfo.run({}, ctx);
+    await svnBlame.run({ path: "a.txt", revision: "HEAD" }, ctx);
+    await svnCat.run({ path: "a.txt" }, ctx);
+    const used = new Set(mockRun.mock.calls.flatMap(c => (c[1] as string[]).filter(a => a.startsWith("-") && a !== "--").map(a => a.replace(/^-l\d+$/, "-l"))));
+    // svn 1.8.17에 있는 옵션. 새 옵션을 쓰려면 1.8에 있는지 확인하고 여기에 더한다
+    expect([...used].sort()).toEqual(["--internal-diff", "--non-interactive", "--xml", "-l", "-r"]);
   });
 });
 

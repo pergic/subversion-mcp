@@ -18,7 +18,7 @@ Claude Code·Cursor·VS Code 같은 AI 에이전트에 Subversion(SVN) 도구 �
 
 ## 설치
 
-Node.js **20 이상** · svn 명령줄 클라이언트(`svn`이 PATH에 있어야 합니다) · macOS / Linux / Windows
+Node.js **20 이상** · svn 명령줄 클라이언트 **1.8 이상**(`svn`이 PATH에 있어야 합니다) · macOS / Linux / Windows
 
 설치할 것은 없습니다. 아래처럼 클라이언트에 등록하면 `npx`가 받아서 실행합니다.
 

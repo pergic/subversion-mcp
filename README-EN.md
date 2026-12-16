@@ -18,7 +18,7 @@ An MCP server that gives AI agents such as Claude Code, Cursor and VS Code six S
 
 ## Install
 
-Node.js **20+** · the svn command-line client (`svn` on PATH) · macOS / Linux / Windows
+Node.js **20+** · the svn command-line client, **1.8+** (`svn` on PATH) · macOS / Linux / Windows
 
 Nothing to install by hand: register it with your client as below and `npx` fetches and runs it.
 
