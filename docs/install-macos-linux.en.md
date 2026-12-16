@@ -200,7 +200,7 @@ The server also passes the `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` environmen
 
 ### Non-ASCII text
 
-Commit messages and file names are read from svn's XML output (UTF-8), so they stay intact. `svn_diff` and `svn_cat` pass file content through as raw bytes, so a repository whose source files are saved in a legacy encoding (EUC-KR, Shift-JIS, GBK, Latin-1…) may show garbled characters in the content.
+Commit messages and file names are read from svn's XML output (UTF-8), so they stay intact. For source files saved in a legacy encoding (EUC-KR, Shift-JIS, GBK, Latin-1…), pass `encoding` (e.g. `shift_jis`) to `svn_diff`, `svn_cat` or `svn_blame`.
 
 ## Update and remove
 

@@ -1,12 +1,24 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { svnBlame, svnCat, svnDiff, svnInfo, svnLog, svnStatus, svnTools } from "../src/svn.js";
-import { run } from "../src/util.js";
 import { tmp } from "./helpers.js";
 
 // 실제 svn으로는 만들기 어려운 경우(서버에 못 닿음, svn이 없음, 이상한 출력)를 svn 실행을 바꿔 끼워 본다
-vi.mock("../src/util.js", async orig => ({ ...(await orig<typeof import("../src/util.js")>()), run: vi.fn() }));
-const mockRun = vi.mocked(run) as unknown as ReturnType<typeof vi.fn>;
+// 모의 출력은 읽기 쉽게 문자열로 쓴다. 실제 run(execFile, encoding: "buffer")처럼 Buffer로 바꿔 돌려준다
+const mockRun = vi.hoisted(() => vi.fn());
+const asBuffer = (v: unknown) => (typeof v === "string" ? Buffer.from(v) : v);
+vi.mock("../src/util.js", async orig => ({
+  ...(await orig<typeof import("../src/util.js")>()),
+  run: async (...a: unknown[]) => {
+    try {
+      const r = await mockRun(...a);
+      return r && { stdout: asBuffer(r.stdout), stderr: asBuffer(r.stderr) };
+    } catch (e: any) {
+      if (e && "stderr" in e) e.stderr = asBuffer(e.stderr);
+      throw e;
+    }
+  },
+}));
 afterEach(() => mockRun.mockReset());
 
 const ctx = { workspaceRoot: tmp("svnmcp-mock-") };
@@ -49,6 +61,9 @@ describe("svn 오류를 다음 행동을 알려 주는 말로 바꾼다", () => 
   it("svn이 없으면 설치하라고 알려 준다", async () => {
     mockRun.mockRejectedValueOnce(Object.assign(new Error("spawn svn ENOENT"), { code: "ENOENT" }));
     await expect(svnStatus.run({}, ctx)).rejects.toThrow("svn command not found. A Subversion command-line client must be on PATH.");
+    // execFile은 실행 자체가 실패해도 빈 stderr(Buffer)를 단다. 빈 Buffer도 참이라 길이로 봐야 메시지가 남는다
+    mockRun.mockRejectedValueOnce(Object.assign(new Error("spawn svn ENOENT"), { code: "ENOENT", stderr: "" }));
+    await expect(svnStatus.run({}, ctx)).rejects.toThrow("svn command not found.");
   });
 
   it("작업 복사본이 아니면 — 실패로 끝나든, 경고만 하고 0으로 끝나든", async () => {

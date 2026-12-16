@@ -271,7 +271,7 @@ Update with `npm install -g subversion-mcp@latest`.
 ### Garbled non-ASCII text
 
 - **Commit messages and file names**: `svn_status`, `svn_log`, `svn_info` and `svn_blame` read svn's XML output (always UTF-8), so they stay intact. If they are garbled, please report it.
-- **Diffs and file content**: `svn_diff` and `svn_cat` pass file content through as raw bytes. UTF-8 sources look right; **source files saved in a legacy code page** (CP949, Shift-JIS, GBK, CP1252…) may show garbled characters. This is a known limit.
+- **Diffs and file content**: UTF-8 sources look right. For **source files saved in a legacy code page** (CP949, Shift-JIS, GBK, CP1252…), pass `encoding` (e.g. `cp932`) to `svn_diff`, `svn_cat` or `svn_blame`. If you just ask, the tool reports lines that are not UTF-8 and the AI calls again; if you know the repository's encoding, saying "show it as cp932" up front is quicker. Files mixed with UTF-8 ones read correctly too.
 - **Non-ASCII characters in a path you ask about**: Windows svn receives command-line arguments in the system code page. A path containing characters outside it (say, a Korean file name on English Windows) cannot be passed as `path`. Such files still show up in status, log and diff.
 
 ### A new version does not arrive

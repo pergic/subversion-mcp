@@ -441,3 +441,51 @@ describe("출력을 정확히", () => {
     expect(svnLog.input.safeParse({ since: "2026-11-01", until: "2026-11-30" }).success).toBe(true);
   });
 });
+
+// 소스 파일이 CP949 같은 레거시 인코딩으로 저장된 저장소. svn은 파일 내용을 바이트 그대로 낸다
+describe("encoding (레거시 인코딩 파일)", () => {
+  const cp949 = (s: string) =>
+    Buffer.from(
+      ({ "한글 주석": [199, 209, 177, 219, 32, 193, 214, 188, 174], "바뀐 줄": [185, 217, 178, 239, 32, 193, 217] } as Record<string, number[]>)[s]!,
+    );
+  const sh = (wc: string, ...a: string[]) => execFileSync("svn", [...a, "--non-interactive"], { cwd: wc, stdio: "ignore", timeout: 20_000 });
+
+  function legacyRepo() {
+    const { wc, ctx } = history();
+    writeFileSync(path.join(wc, "legacy.c"), Buffer.concat([Buffer.from("// "), cp949("한글 주석"), Buffer.from("\nint x;\n")]));
+    sh(wc, "add", "legacy.c");
+    sh(wc, "commit", ...message("legacy file"));
+    sh(wc, "update");
+    return { wc, ctx };
+  }
+
+  it.runIf(hasSvn)("svn_cat: 인코딩을 주면 읽고, 안 주면 깨진 줄이 있다고 알려 준다", async () => {
+    const { ctx } = legacyRepo();
+    expect(await svnCat.run({ path: "legacy.c", encoding: "cp949" }, ctx)).toBe("    1\t// 한글 주석\n    2\tint x;");
+    const raw = await svnCat.run({ path: "legacy.c" }, ctx);
+    expect(raw).toMatch(/^ {4}1\t\/\/ �/);
+    expect(raw.split("\n").at(-1)).toMatch(/^\(some lines are not valid UTF-8 .*call again with encoding/);
+    // UTF-8 파일에는 안내가 붙지 않는다
+    expect(await svnCat.run({ path: "app.txt" }, ctx)).not.toContain("not valid UTF-8");
+  });
+
+  it.runIf(hasSvn)("svn_diff: UTF-8 파일과 CP949 파일이 한 diff에 섞여도 둘 다 읽는다", async () => {
+    const { wc, ctx } = legacyRepo();
+    writeFileSync(path.join(wc, "legacy.c"), Buffer.concat([Buffer.from("// "), cp949("한글 주석"), Buffer.from("\n// "), cp949("바뀐 줄"), Buffer.from("\nint x;\n")]));
+    writeFileSync(path.join(wc, "app.txt"), "유니코드 줄\n");
+    const out = await svnDiff.run({ encoding: "cp949" }, ctx);
+    expect(out).toContain("+// 바뀐 줄");
+    expect(out).toContain("+유니코드 줄");
+    expect(out).not.toContain("�");
+    expect(await svnDiff.run({}, ctx)).toMatch(/\n\(some lines are not valid UTF-8 /);
+  });
+
+  it.runIf(hasSvn)("svn_blame: 줄 내용도 같은 인코딩으로", async () => {
+    const { ctx } = legacyRepo();
+    expect((await svnBlame.run({ path: "legacy.c", encoding: "cp949" }, ctx)).split("\n")[0]).toMatch(/^ {4}1 r6 \S+ \S+ +\| \/\/ 한글 주석$/);
+  });
+
+  it("모르는 인코딩 이름은 거부한다", () => {
+    for (const bad of ["utf-16", "cp1252x", "--diff-cmd", ""]) expect(svnCat.input.safeParse({ path: "a", encoding: bad }).success, bad).toBe(false);
+  });
+});

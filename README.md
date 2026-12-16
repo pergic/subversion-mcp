@@ -95,7 +95,7 @@ r1205 2026-12-14 alice Add login rate limit
 
 | 항목 | 결과 |
 | --- | --- |
-| 테스트 | 89개. 임시 저장소를 만들어 실제 svn CLI로 실행 (한글 메시지·경로, `@`가 든 파일 이름, 받지 않은 서버 커밋) |
+| 테스트 | 98개. 임시 저장소를 만들어 실제 svn CLI로 실행 (한글 메시지·경로, CP949로 저장된 파일, `@`가 든 파일 이름, 받지 않은 서버 커밋) |
 | 운영체제 | GitHub Actions에서 Ubuntu·macOS·Windows, Node 22·24·26 |
 | Node 20 | npm 꾸러미를 Node 20에 설치해 MCP로 도구 여섯 개를 부르는 스모크 테스트 |
 | 변이 테스트 | [Stryker](https://stryker-mutator.io/) 727개 변이 중 **95.6%** 검출. 남은 것은 실제 svn이 내지 않는 출력의 대비값과 Windows 전용 분기 |
@@ -109,7 +109,7 @@ r1205 2026-12-14 alice Add login rate limit
 `svn_status`·`svn_diff`·`svn_cat`(BASE)은 서버 없이 됩니다. `svn_log`·`svn_blame`은 서버에 못 닿는다고 알리고 쓸 수 있는 도구를 안내합니다. `svn_info`는 로컬에서 아는 것만 보여 줍니다.
 
 **Q. 한국어 Windows에서 커밋 메시지가 깨지지 않나요?**
-`status`·`log`·`info`·`blame`은 `--xml`로 읽어서 깨지지 않습니다. `diff`·`cat`은 파일 내용을 바이트 그대로 넘기므로 UTF-8 소스는 그대로 보이고, 소스 파일 자체가 CP949로 저장된 저장소는 내용이 깨져 보일 수 있습니다.
+`status`·`log`·`info`·`blame`은 `--xml`로 읽어서 깨지지 않습니다. 소스 파일 자체가 CP949처럼 UTF-8이 아닌 인코딩으로 저장돼 있으면, `svn_diff`·`svn_cat`·`svn_blame`에 `encoding`(예: `cp949`)을 주면 읽습니다. 모르고 그냥 부르면 도구가 "UTF-8이 아닌 줄이 있다"고 알려 주고, AI가 `encoding`을 붙여 다시 부릅니다. UTF-8 파일과 CP949 파일이 한 diff에 섞여 있어도 줄마다 판단해 둘 다 읽습니다. 지원: `cp949`·`euc-kr`, `cp932`·`shift_jis`·`euc-jp`, `cp936`·`gbk`·`gb18030`·`big5`, `windows-1252`·`latin1`, `windows-1251`.
 
 Windows의 svn은 명령줄 인자를 시스템 코드 페이지로 받습니다. 그래서 코드 페이지에 없는 글자가 든 경로(예: 영어 Windows에서 한글 파일 이름)는 `path`로 지정할 수 없습니다. 목록·로그·diff에는 그대로 보입니다.
 

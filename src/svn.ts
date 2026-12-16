@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { decodeText, encodingInput, NOT_UTF8_NOTE, type Encoding } from "./encoding.js";
 import { safeEnv } from "./env.js";
 import { safePath, toPosix } from "./paths.js";
 import { defineTool, type ToolContext } from "./types.js";
@@ -10,8 +11,8 @@ import { run, truncateLines } from "./util.js";
 // CP949, which comes out garbled when read as UTF-8. LANG=C only made the messages English; commit messages
 // stayed garbled. So:
 //   - status, log, info, blame: use --xml. svn's XML output is always UTF-8 (commit messages and paths included)
-//   - diff, cat: no XML. The C locale makes the headers English ASCII; file content passes through as raw bytes
-//     (fine for UTF-8 sources; a CP949-encoded repository would still show garbled content — a known limit)
+//   - diff, cat: no XML. The C locale makes the headers English ASCII; file content comes back as raw bytes,
+//     decoded line by line as UTF-8 or the `encoding` the caller names (encoding.ts)
 //
 // `diff-cmd` in ~/.subversion/config runs an external program → --internal-diff turns it off.
 // --non-interactive keeps svn from waiting on a credential prompt nobody can answer.
@@ -32,15 +33,22 @@ const NOT_WC = "Not an SVN working copy. The svn tools cannot be used in this fo
 
 // targets are separate: nothing may follow `--` as an option, so SAFE has to go before it
 // (written as [...args, ...SAFE] once, svn answered "'…/--non-interactive' is not under version control")
-async function svn(ctx: ToolContext, args: string[], targets: string[] = []) {
-  let stdout: string;
+// Output comes back as bytes: diff and cat carry file content in whatever encoding the file uses (see encoding.ts)
+async function svnBytes(ctx: ToolContext, args: string[], targets: string[] = []): Promise<Buffer> {
+  let stdout: Buffer;
   let stderr: string;
   try {
-    const r = await run("svn", [...args, ...SAFE, ...targets], { cwd: ctx.workspaceRoot, maxBuffer: 20_000_000, env: svnEnv() });
+    const r = await run("svn", [...args, ...SAFE, ...targets], {
+      cwd: ctx.workspaceRoot,
+      maxBuffer: 20_000_000,
+      env: svnEnv(),
+      encoding: "buffer",
+    });
     stdout = r.stdout;
-    stderr = r.stderr;
+    stderr = r.stderr.toString();
   } catch (e: any) {
-    const msg = String(e.stderr || e.message).trim();
+    // An empty stderr Buffer is truthy: check the length, or a spawn error (ENOENT) loses its message
+    const msg = (e.stderr?.length ? e.stderr.toString() : String(e.message)).trim();
     if (/E155007|is not a working copy/i.test(msg)) throw new Error(NOT_WC);
     if (/E170013|E215004|Unable to connect|authorization failed/i.test(msg)) {
       throw new Error(
@@ -54,6 +62,15 @@ async function svn(ctx: ToolContext, args: string[], targets: string[] = []) {
   // Left alone that reads as "no changes" — raise it as an error instead
   if (/W155007|is not a working copy/i.test(stderr)) throw new Error(NOT_WC);
   return stdout;
+}
+
+// XML and --show-item style output: always UTF-8
+const svn = async (ctx: ToolContext, args: string[], targets: string[] = []) => (await svnBytes(ctx, args, targets)).toString("utf8");
+
+// File content in the encoding asked for, with a note when it was not UTF-8 and no encoding was given
+async function svnText(ctx: ToolContext, args: string[], targets: string[], encoding?: Encoding) {
+  const { text, notUtf8 } = decodeText(await svnBytes(ctx, args, targets), encoding);
+  return { text, note: notUtf8 && !encoding ? `\n${NOT_UTF8_NOTE}` : "" };
 }
 
 // svn escapes paths and messages in its XML
@@ -201,14 +218,16 @@ const MAX_DIFF_LINES = 300;
 export const svnDiff = defineTool({
   name: "svn_diff",
   description:
-    "Show changes as a unified diff. By default: uncommitted local changes (no server access). With revision: compare that revision with the working copy. Narrow it with path.",
+    "Show changes as a unified diff. By default: uncommitted local changes (no server access). With revision: compare that revision with the working copy. Narrow it with path. If the files use a legacy encoding (non-UTF-8 lines show as \uFFFD), pass encoding.",
   input: z.object({
     revision: rev.optional().describe("Compare this revision with the working copy. e.g. 1200, HEAD, {2026-11-01}"),
     path: relPath("Only this file or folder").optional(),
+    encoding: encodingInput,
   }),
-  async run({ revision, path }, ctx) {
-    const out = await svn(ctx, ["diff", "--internal-diff", ...(revision ? ["-r", revision] : [])], target(ctx, path));
-    return truncateLines(out, MAX_DIFF_LINES, "narrow it with path") || "(no changes)";
+  async run({ revision, path, encoding }, ctx) {
+    const { text, note } = await svnText(ctx, ["diff", "--internal-diff", ...(revision ? ["-r", revision] : [])], target(ctx, path), encoding);
+    const out = truncateLines(text, MAX_DIFF_LINES, "narrow it with path");
+    return out ? out + note : "(no changes)";
   },
 });
 
@@ -275,11 +294,15 @@ export const svnBlame = defineTool({
     path: relPath("The file to blame"),
     revision: rev.optional().describe("Blame the file as of this revision. Default BASE (what the working copy was updated to)"),
     ...lineRange,
+    encoding: encodingInput,
   }),
-  async run({ path, revision = "BASE", startLine, endLine }, ctx) {
+  async run({ path, revision = "BASE", startLine, endLine, encoding }, ctx) {
     const t = target(ctx, path);
     // blame --xml has revision/author/date per line but no text; the text comes from cat at the same revision
-    const [xml, text] = await Promise.all([svn(ctx, ["blame", "--xml", "-r", revision], t), svn(ctx, ["cat", "-r", revision], t)]);
+    const [xml, { text, note }] = await Promise.all([
+      svn(ctx, ["blame", "--xml", "-r", revision], t),
+      svnText(ctx, ["cat", "-r", revision], t, encoding),
+    ]);
     const who = new Map<number, string>();
     for (const m of xml.matchAll(/<entry\b[\s\S]*?<\/entry>/g)) {
       const e = m[0];
@@ -290,24 +313,25 @@ export const svnBlame = defineTool({
     const { shown, more, first } = sliceLines(fileLines(text), startLine, endLine);
     if (!shown.length) return "(no lines in that range)";
     const width = Math.max(...shown.map((_, i) => (who.get(first + i) ?? "").length));
-    return shown.map((l, i) => `${String(first + i).padStart(5)} ${(who.get(first + i) ?? "").padEnd(width)} | ${l}`).join("\n") + more;
+    return shown.map((l, i) => `${String(first + i).padStart(5)} ${(who.get(first + i) ?? "").padEnd(width)} | ${l}`).join("\n") + more + note;
   },
 });
 
 export const svnCat = defineTool({
   name: "svn_cat",
   description:
-    "Show a file's content as of a revision: BASE (the pristine copy before your local edits, offline), a past revision, or HEAD (the server's latest, which may not be in the working copy yet). Use it to compare old and new code or read code from a commit not yet updated locally.",
+    "Show a file's content as of a revision: BASE (the pristine copy before your local edits, offline), a past revision, or HEAD (the server's latest, which may not be in the working copy yet). Use it to compare old and new code or read code from a commit not yet updated locally. If the file uses a legacy encoding (non-UTF-8 lines show as \uFFFD), pass encoding.",
   input: z.object({
     path: relPath("The file to show"),
     revision: rev.optional().describe("Which version. Default BASE. e.g. 1200, HEAD, PREV, {2026-11-01}"),
     ...lineRange,
+    encoding: encodingInput,
   }),
-  async run({ path, revision = "BASE", startLine, endLine }, ctx) {
-    const text = await svn(ctx, ["cat", "-r", revision], target(ctx, path));
+  async run({ path, revision = "BASE", startLine, endLine, encoding }, ctx) {
+    const { text, note } = await svnText(ctx, ["cat", "-r", revision], target(ctx, path), encoding);
     const { shown, more, first } = sliceLines(fileLines(text), startLine, endLine);
     if (!shown.length) return "(no lines in that range)";
-    return shown.map((l, i) => `${String(first + i).padStart(5)}\t${l}`).join("\n") + more;
+    return shown.map((l, i) => `${String(first + i).padStart(5)}\t${l}`).join("\n") + more + note;
   },
 });
 

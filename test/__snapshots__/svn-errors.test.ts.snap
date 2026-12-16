@@ -61,11 +61,29 @@ exports[`도구 정의 > 이름, 설명, 입력 스키마 1`] = `
     "name": "svn_log",
   },
   {
-    "description": "Show changes as a unified diff. By default: uncommitted local changes (no server access). With revision: compare that revision with the working copy. Narrow it with path.",
+    "description": "Show changes as a unified diff. By default: uncommitted local changes (no server access). With revision: compare that revision with the working copy. Narrow it with path. If the files use a legacy encoding (non-UTF-8 lines show as �), pass encoding.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "encoding": {
+          "description": "Legacy encoding of the file content, when it is not UTF-8: cp949/euc-kr (Korean), cp932/shift_jis or euc-jp (Japanese), cp936/gbk, gb18030 or big5 (Chinese), windows-1252/latin1 (Western European), windows-1251 (Cyrillic). Lines that are valid UTF-8 stay UTF-8, so mixed repositories read correctly",
+          "enum": [
+            "cp949",
+            "euc-kr",
+            "cp932",
+            "shift_jis",
+            "euc-jp",
+            "cp936",
+            "gbk",
+            "gb18030",
+            "big5",
+            "windows-1252",
+            "latin1",
+            "windows-1251",
+          ],
+          "type": "string",
+        },
         "path": {
           "description": "Only this file or folder, relative to the working copy root (use /)",
           "type": "string",
@@ -101,6 +119,24 @@ exports[`도구 정의 > 이름, 설명, 입력 스키마 1`] = `
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "encoding": {
+          "description": "Legacy encoding of the file content, when it is not UTF-8: cp949/euc-kr (Korean), cp932/shift_jis or euc-jp (Japanese), cp936/gbk, gb18030 or big5 (Chinese), windows-1252/latin1 (Western European), windows-1251 (Cyrillic). Lines that are valid UTF-8 stay UTF-8, so mixed repositories read correctly",
+          "enum": [
+            "cp949",
+            "euc-kr",
+            "cp932",
+            "shift_jis",
+            "euc-jp",
+            "cp936",
+            "gbk",
+            "gb18030",
+            "big5",
+            "windows-1252",
+            "latin1",
+            "windows-1251",
+          ],
+          "type": "string",
+        },
         "endLine": {
           "description": "Last line to show. Default start + 399",
           "maximum": 9007199254740991,
@@ -131,11 +167,29 @@ exports[`도구 정의 > 이름, 설명, 입력 스키마 1`] = `
     "name": "svn_blame",
   },
   {
-    "description": "Show a file's content as of a revision: BASE (the pristine copy before your local edits, offline), a past revision, or HEAD (the server's latest, which may not be in the working copy yet). Use it to compare old and new code or read code from a commit not yet updated locally.",
+    "description": "Show a file's content as of a revision: BASE (the pristine copy before your local edits, offline), a past revision, or HEAD (the server's latest, which may not be in the working copy yet). Use it to compare old and new code or read code from a commit not yet updated locally. If the file uses a legacy encoding (non-UTF-8 lines show as �), pass encoding.",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {
+        "encoding": {
+          "description": "Legacy encoding of the file content, when it is not UTF-8: cp949/euc-kr (Korean), cp932/shift_jis or euc-jp (Japanese), cp936/gbk, gb18030 or big5 (Chinese), windows-1252/latin1 (Western European), windows-1251 (Cyrillic). Lines that are valid UTF-8 stay UTF-8, so mixed repositories read correctly",
+          "enum": [
+            "cp949",
+            "euc-kr",
+            "cp932",
+            "shift_jis",
+            "euc-jp",
+            "cp936",
+            "gbk",
+            "gb18030",
+            "big5",
+            "windows-1252",
+            "latin1",
+            "windows-1251",
+          ],
+          "type": "string",
+        },
         "endLine": {
           "description": "Last line to show. Default start + 399",
           "maximum": 9007199254740991,

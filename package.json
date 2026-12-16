@@ -1,15 +1,34 @@
 {
   "name": "subversion-mcp",
   "mcpName": "io.github.pergic/subversion-mcp",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Read-only MCP server for Subversion (SVN) working copies: status, diff, log, info, blame, cat — safe by default",
   "license": "MIT",
   "type": "module",
-  "bin": { "subversion-mcp": "build/index.mjs" },
-  "files": ["build", "README.md", "README-EN.md", "LICENSE"],
-  "engines": { "node": ">=20" },
-  "keywords": ["mcp", "model-context-protocol", "svn", "subversion", "claude", "ai-agent"],
-  "repository": { "type": "git", "url": "git+https://github.com/pergic/subversion-mcp.git" },
+  "bin": {
+    "subversion-mcp": "build/index.mjs"
+  },
+  "files": [
+    "build",
+    "README.md",
+    "README-EN.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "svn",
+    "subversion",
+    "claude",
+    "ai-agent"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pergic/subversion-mcp.git"
+  },
   "homepage": "https://github.com/pergic/subversion-mcp#readme",
   "bugs": "https://github.com/pergic/subversion-mcp/issues",
   "scripts": {

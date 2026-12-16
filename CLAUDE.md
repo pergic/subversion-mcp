@@ -18,6 +18,7 @@ npm run dev         # run from source
 - `src/svn.ts`: the six tools (status, log, diff, info, blame, cat). All read-only
 - `src/server.ts`: wraps tools as MCP tools; errors come back as `isError` results, never thrown
 - `src/root.ts`: working folder = `--root` > `SVN_MCP_ROOT` > cwd (clients launch servers in the project folder)
+- `src/encoding.ts`: `encoding` option of diff/cat/blame. Decodes line by line: valid UTF-8 stays UTF-8, other lines use the named legacy encoding (names mapped to WHATWG labels: `cp949`→`euc-kr`)
 - `src/paths.ts`: keeps paths inside the root, blocks `.env`/keys/`.git`. `src/env.ts`: env allow-list for the svn child process
 - `test/helpers.ts`: `hasSvn`, `tmp`, `message` (commit messages via UTF-8 file). `test/svn-errors.test.ts` mocks `run` for error paths and odd XML, and snapshots the tool schemas (`npx vitest -u` after an intended change)
 - `README.md` (Korean, the front page) and `README-EN.md` (English, linked from it) carry the same VS Code/Cursor install buttons (tested). `server.json` is the MCP Registry manifest

@@ -95,7 +95,7 @@ r1205 2026-12-14 alice Add login rate limit
 
 | Item | Result |
 | --- | --- |
-| Tests | 89, run against temporary repositories with the real svn CLI (Korean messages and paths, file names with `@`, server commits not yet pulled) |
+| Tests | 98, run against temporary repositories with the real svn CLI (Korean messages and paths, CP949-encoded files, file names with `@`, server commits not yet pulled) |
 | Operating systems | GitHub Actions on Ubuntu, macOS and Windows; Node 22, 24 and 26 |
 | Node 20 | The npm package installed on Node 20, then all six tools called over MCP (smoke test) |
 | Mutation testing | [Stryker](https://stryker-mutator.io/): **95.6%** of 727 mutants killed. Survivors are fallbacks for output the real svn never produces, and a Windows-only branch |
@@ -109,7 +109,7 @@ You need the command-line `svn`. On Windows, pick "command line client tools" wh
 `svn_status`, `svn_diff` and `svn_cat` (BASE) work without the server. `svn_log` and `svn_blame` say the server is unreachable and name the tools that still work. `svn_info` shows what is known locally.
 
 **Q. Are non-English commit messages safe on Windows?**
-`status`, `log`, `info` and `blame` read `--xml`, so yes. `diff` and `cat` pass file content through as raw bytes: UTF-8 sources look right, while a repository whose source files are themselves saved in a legacy code page may show garbled content.
+`status`, `log`, `info` and `blame` read `--xml`, so yes. If the source files themselves are saved in a non-UTF-8 encoding such as CP949, pass `encoding` (e.g. `cp949`) to `svn_diff`, `svn_cat` or `svn_blame`. Called without it, the tool says some lines are not UTF-8 and the AI calls again with `encoding`. Encodings are decided line by line, so a diff that mixes UTF-8 and CP949 files reads correctly. Supported: `cp949`/`euc-kr`, `cp932`/`shift_jis`/`euc-jp`, `cp936`/`gbk`/`gb18030`/`big5`, `windows-1252`/`latin1`, `windows-1251`.
 
 Windows svn receives command-line arguments in the system code page, so a path containing characters outside it (say, a Korean file name on English Windows) cannot be passed as `path`. Such files still show up in status, log and diff.
 
