@@ -1,0 +1,56 @@
+name: Publish to MCP Registry
+
+# 손으로만 돈다. npm의 최신 판과 GitHub의 최신 릴리스가 같은 커밋일 때만 등록한다.
+# 순서: npm publish → git tag vX.Y.Z와 GitHub 릴리스 → 이 워크플로 실행
+on: workflow_dispatch
+
+permissions: {}
+
+concurrency: publish-mcp-registry
+
+jobs:
+  register:
+    if: github.repository == 'pergic/subversion-mcp' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write # mcp-publisher가 GitHub OIDC로 io.github.pergic 이름을 증명한다
+    steps:
+      - name: Match published npm metadata to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsS https://registry.npmjs.org/subversion-mcp/latest -o npm.json
+          version=$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' npm.json)
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          test "$tag" = "v$version"
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)
+          test "$sha" = "$(jq -er .gitHead npm.json)"
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/server.json?ref=$sha" > server.json
+          jq -e --slurpfile npm npm.json '
+            .name == "io.github.pergic/subversion-mcp" and .name == $npm[0].mcpName and
+            .version == $npm[0].version and (.packages | length) == 1 and
+            .packages[0].registryType == "npm" and .packages[0].identifier == "subversion-mcp" and
+            .packages[0].version == .version
+          ' server.json
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Verify the publisher's signature and register the released manifest
+        env:
+          VERSION: v1.8.33
+        run: |
+          set -euo pipefail
+          archive=mcp-publisher_linux_amd64.tar.gz
+          base="https://github.com/modelcontextprotocol/registry/releases/download/$VERSION"
+          curl -fsSL "$base/$archive" -o "$archive"
+          curl -fsSL "$base/$archive.sigstore.json" -o bundle.json
+          cosign verify-blob --bundle bundle.json \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$VERSION" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$archive"
+          tar xzf "$archive" mcp-publisher
+          ./mcp-publisher validate
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
