@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.png binary
+*.db binary
+# Windows 전용 스크립트는 CRLF여야 cmd/PowerShell에서 안전하게 돈다 (P10 상시 실행 등록 대비)
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
