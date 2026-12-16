@@ -2,7 +2,7 @@
 
 subversion-mcp를 Windows 10·11에서 설치하고 AI 에이전트(Claude Code, VS Code, Cursor, Claude Desktop)에 연결하는 방법입니다. 회사 PC처럼 TortoiseSVN만 깔려 있고 관리자 권한이 없을 수 있는 환경을 기준으로 씁니다.
 
-[README로](../README.md) · [macOS·Linux](install-macos-linux.md)
+[README로](../README.md) · [macOS·Linux](install-macos-linux.md) · [English](install-windows.en.md)
 
 **목차**: [준비물](#준비물) · [1. Node.js](#1-nodejs-설치) · [2. svn 명령줄](#2-svn-명령줄-클라이언트) · [3. 인증 확인](#3-svn-인증-확인-가장-많이-막히는-곳) · [4. 연결](#4-ai-에이전트에-연결) · [5. 써 보기](#5-써-보기) · [문제 해결](#문제-해결) · [업데이트·삭제](#업데이트와-삭제)
 

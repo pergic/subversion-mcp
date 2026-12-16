@@ -9,7 +9,7 @@
 
 An MCP server that gives AI agents such as Claude Code, Cursor and VS Code six Subversion (SVN) tools. The agent answers "what did the team change yesterday?", "who changed this line, and why?" and "what was I in the middle of?" by looking at the repository itself. There is no `svn update`, `commit` or `revert`: changing a working copy is your decision.
 
-[한국어](README.md) · [Tools](#tools) · [Safety](#safety) · [Verification](#verification) · [FAQ](#faq)
+[한국어](README.md) · [Windows guide](docs/install-windows.en.md) · [macOS and Linux guide](docs/install-macos-linux.en.md) · [Tools](#tools) · [Safety](#safety) · [Verification](#verification) · [FAQ](#faq)
 
 - 🔒 **Read-only**: all six tools are `readOnlyHint`. Paths stay inside the working folder, `.env`, key files and `.git` are blocked, and nothing the model sends can become an svn option
 - 🌏 **Any language, any code page**: commit messages and file names are read from svn's XML output, which is always UTF-8, so they survive non-UTF-8 Windows code pages (CP949, Shift-JIS, GBK, CP1252). Built and used daily on Korean Windows
@@ -22,7 +22,7 @@ Node.js **20+** · the svn command-line client, **1.8+** (`svn` on PATH) · macO
 
 Nothing to install by hand: register it with your client as below and `npx` fetches and runs it.
 
-**Detailed setup guides (in Korean)**: [Windows](docs/install-windows.md) (TortoiseSVN command-line tools, credentials, proxies, troubleshooting) · [macOS·Linux](docs/install-macos-linux.md) (Ubuntu, RHEL/Rocky, CentOS 7)
+**Detailed setup guides**: [Windows](docs/install-windows.en.md) (TortoiseSVN command-line tools, credentials, proxies, troubleshooting) · [macOS and Linux](docs/install-macos-linux.en.md) (Ubuntu, RHEL/Rocky, CentOS 7)
 
 ### Connect an AI agent
 

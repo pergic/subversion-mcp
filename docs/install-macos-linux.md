@@ -2,7 +2,7 @@
 
 subversion-mcp를 macOS와 Linux(Ubuntu·Debian, RHEL·Rocky·AlmaLinux·CentOS Stream)에서 설치하고 AI 에이전트에 연결하는 방법입니다. Windows는 [Windows 설명서](install-windows.md)를 보세요.
 
-[README로](../README.md)
+[README로](../README.md) · [English](install-macos-linux.en.md)
 
 **목차**: [준비물](#준비물) · [macOS](#macos) · [Ubuntu·Debian](#ubuntudebian) · [RHEL·Rocky·Alma](#rhelrockyalmalinuxcentos-stream) · [CentOS 7](#centos-7) · [svn 인증](#svn-인증) · [연결](#ai-에이전트에-연결) · [문제 해결](#문제-해결)
 
