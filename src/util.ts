@@ -9,5 +9,5 @@ export function truncateLines(text: string, max: number, hint: string) {
   const lines = text.split(/\r?\n/);
   if (lines.at(-1) === "") lines.pop(); // 끝 줄바꿈 하나는 빈 줄로 세지 않는다
   if (lines.length <= max) return lines.join("\n");
-  return lines.slice(0, max).join("\n") + `\n... (${lines.length - max}줄 생략. ${hint})`;
+  return lines.slice(0, max).join("\n") + `\n... (${lines.length - max} more lines; ${hint})`;
 }

@@ -36,11 +36,11 @@ export function safePath(root: string, p = ".") {
   const rel = path.relative(norm(base), norm(real));
   // startsWith(root) 대신 relative: C:\dev 와 C:\dev2 를 구분하고, 다른 드라이브도 걸러냄
   if (rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel)) {
-    throw new Error(`작업 폴더 밖 경로: ${p}`);
+    throw new Error(`Path is outside the working copy root: ${p}`);
   }
   // 요청한 경로와 심볼릭 링크를 푼 실제 경로를 둘 다 검사 (secret.txt → .env 링크 대비)
   if (isDenied(toPosix(base, full)) || isDenied(rel.split(path.sep).join("/"))) {
-    throw new Error(`접근 금지 경로(비밀 파일·.git·node_modules): ${p}`);
+    throw new Error(`Access denied (secret file, .git or node_modules): ${p}`);
   }
   return full;
 }
@@ -67,13 +67,13 @@ function realExisting(full: string): string {
 // - "a.txt:stream" 대체 데이터 스트림, "CON"·"NUL" 같은 장치 이름
 // - 끝의 점·공백 ("id_rsa." → Windows에서는 id_rsa)
 function checkPathSyntax(p: string) {
-  if (p.includes("\0")) throw new Error("경로에 NUL 문자가 있다");
+  if (p.includes("\0")) throw new Error("Path contains a NUL character");
   const withoutDrive = /^[A-Za-z]:[\\/]/.test(p) ? p.slice(2) : p;
   for (const seg of withoutDrive.split(/[\\/]/)) {
     if (!seg || seg === "." || seg === "..") continue;
-    if (seg.includes(":")) throw new Error(`경로에 ':'를 쓸 수 없다: ${p}`);
-    if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i.test(seg)) throw new Error(`장치 이름은 파일 이름으로 쓸 수 없다: ${seg}`);
-    if (/[. ]$/.test(seg)) throw new Error(`이름 끝에 점이나 공백을 쓸 수 없다: ${seg}`);
+    if (seg.includes(":")) throw new Error(`':' is not allowed in a path: ${p}`);
+    if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i.test(seg)) throw new Error(`Device names cannot be used as file names: ${seg}`);
+    if (/[. ]$/.test(seg)) throw new Error(`A name cannot end with a dot or space: ${seg}`);
   }
 }
 

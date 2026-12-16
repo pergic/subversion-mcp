@@ -29,9 +29,9 @@ describe("작업 폴더 정하기", () => {
   it("없는 폴더, 파일, 값 없는 --root, 파일시스템 루트는 거부한다", () => {
     const d = tmp();
     writeFileSync(path.join(d, "f.txt"), "x");
-    expect(() => resolveRoot(["--root", path.join(d, "없음")], {}, d)).toThrow(/작업 폴더가 없다/);
-    expect(() => resolveRoot(["--root", path.join(d, "f.txt")], {}, d)).toThrow(/폴더가 아니다/);
-    expect(() => resolveRoot(["--root"], {}, d)).toThrow(/--root 뒤에 폴더/);
-    expect(() => resolveRoot(["--root", path.parse(d).root], {}, d)).toThrow(/루트는 작업 폴더로 쓸 수 없다/);
+    expect(() => resolveRoot(["--root", path.join(d, "없음")], {}, d)).toThrow(/does not exist/);
+    expect(() => resolveRoot(["--root", path.join(d, "f.txt")], {}, d)).toThrow(/not a directory/);
+    expect(() => resolveRoot(["--root"], {}, d)).toThrow(/--root needs a folder/);
+    expect(() => resolveRoot(["--root", path.parse(d).root], {}, d)).toThrow(/root cannot be the working folder/);
   });
 });

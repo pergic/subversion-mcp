@@ -4,38 +4,33 @@ import { safePath, toPosix } from "./paths.js";
 import { defineTool, type ToolContext } from "./types.js";
 import { run, truncateLines } from "./util.js";
 
-// R104: SVN 작업 복사본용 읽기 도구. git 도구는 거기서 전부 던진다(`not a git repository`).
+// Read-only tools for an SVN working copy. Extracted from foreman-agent (https://github.com/pergic/foreman-agent),
+// where they were built and used daily against a real company working copy on Windows.
+// Numbers like (R158) refer to foreman's improvement log.
 //
-// 인코딩이 이 파일의 설계를 정했다 (2026-11-26에 실제 작업 복사본에서 측정):
-// svn은 자기 메시지를 시스템 코드페이지로 낸다. 한국어 Windows에서 CP949로 나와 UTF-8로 읽으면 깨진다
-// ("리비전 7806" → "������ 7806"). `LANG=C`는 메시지만 영어로 바꾸고 커밋 메시지는 그대로 깨졌다.
-//   - status·log: `--xml`을 쓴다. svn의 XML 출력은 **항상 UTF-8**이다 (커밋 메시지·한글 경로까지 제대로 온다)
-//   - diff: XML이 없다. `LC_ALL=C`로 헤더를 영어 ASCII로 만들고, 내용은 원본 바이트를 그대로 흘린다
-//     (이 레포의 비ASCII 소스 2,590개가 전부 UTF-8이어서 그대로 읽힌다. CP949 레포라면 깨진다 — 한계)
+// Encoding shaped this file. svn prints its own messages in the system code page — on Korean Windows that is
+// CP949, which comes out garbled when read as UTF-8. LANG=C only made the messages English; commit messages
+// stayed garbled. So:
+//   - status, log, info, blame: use --xml. svn's XML output is always UTF-8 (commit messages and paths included)
+//   - diff, cat: no XML. LC_ALL=C makes the headers ASCII; file content passes through as raw bytes
+//     (fine for UTF-8 sources; a CP949-encoded repository would still show garbled content — a known limit)
 //
-// `~/.subversion/config`의 `diff-cmd`는 외부 프로그램을 실행한다 → `--internal-diff`로 끈다 (R41과 같은 이유).
-// `--non-interactive`는 자격 증명 프롬프트에서 멈추지 않게 한다 (git의 `GIT_TERMINAL_PROMPT=0`과 같은 뜻).
+// `diff-cmd` in ~/.subversion/config runs an external program → --internal-diff turns it off.
+// --non-interactive keeps svn from waiting on a credential prompt nobody can answer.
 const SAFE = ["--non-interactive"];
-// R141: git과 같이 맞춘다 (R140).
-//
-// 전에는 부모 환경 전체를 펼친 위에 LC_ALL·LANG만 C로 덮어썼다. 두 군데가 아쉬웠다.
-//  - **환경을 통째로 넘겼다.** API 키와 토큰까지 svn에 갔다 (R7)
-//  - **`LANGUAGE`를 끄지 않았다.** gettext는 `LANGUAGE`를 `LC_ALL`보다 **먼저** 본다 —
-//    `LANGUAGE=ko`면 `LC_ALL=C`를 줘도 한국어로 말한다 (R140에서 git이 그렇게 깨졌다)
-//
-// 여기서 메시지 매칭이 오류 코드(E155007 등)를 **함께** 보기 때문에 git보다는 단단했지만,
-// 코드 없이 문구만 보는 자리(`Unable to connect`)가 있어 같은 구멍이 남아 있었다.
-//
-// svn이 일하는 데 필요한 것은 safeEnv의 허용 목록에 있다: PATH, 그리고 HOME·APPDATA
-// (`~/.subversion`의 자격 증명과 인증서 신뢰). svn+ssh면 SVN_SSH·SSH_AUTH_SOCK, 프록시면 HTTP(S)_PROXY도 넘긴다
+
+// (R141) Do not hand the whole parent environment to svn: an MCP client may pass its own environment,
+// API keys included. safeEnv keeps an allow-list (PATH, HOME/APPDATA for ~/.subversion credentials,
+// SVN_SSH/SSH_AUTH_SOCK for svn+ssh, proxy variables). LANGUAGE must be cleared too: gettext reads it
+// *before* LC_ALL, so LANGUAGE=ko keeps svn talking Korean even with LC_ALL=C.
 export function svnEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   return { ...safeEnv(env), LC_ALL: "C", LANG: "C", LANGUAGE: "" };
 }
 
-const NOT_WC = "svn 작업 복사본이 아니다. 이 작업 폴더에서는 svn 도구를 쓸 수 없다";
+const NOT_WC = "Not an SVN working copy. The svn tools cannot be used in this folder.";
 
-// targets를 따로 받는다: `--` 뒤에는 어떤 옵션도 올 수 없어서 SAFE를 그 앞에 끼워야 한다
-// (처음엔 `[...args, ...SAFE]`로 썼다가 `'…/--non-interactive' is not under version control`을 봤다)
+// targets are separate: nothing may follow `--` as an option, so SAFE has to go before it
+// (written as [...args, ...SAFE] once, svn answered "'…/--non-interactive' is not under version control")
 async function svn(ctx: ToolContext, args: string[], targets: string[] = []) {
   let stdout: string;
   let stderr: string;
@@ -47,18 +42,20 @@ async function svn(ctx: ToolContext, args: string[], targets: string[] = []) {
     const msg = String(e.stderr || e.message).trim();
     if (/E155007|is not a working copy/i.test(msg)) throw new Error(NOT_WC);
     if (/E170013|E215004|Unable to connect|authorization failed/i.test(msg)) {
-      throw new Error(`저장소에 연결하지 못했다 (svn_log는 서버가 필요하다). svn_status·svn_diff는 로컬이라 쓸 수 있다\n${msg.slice(0, 300)}`);
+      throw new Error(
+        `Could not reach the repository server. svn_status, svn_diff and svn_cat (BASE) work offline.\n${msg.slice(0, 300)}`,
+      );
     }
-    if (/ENOENT/i.test(msg)) throw new Error("svn 명령을 찾을 수 없다. Subversion 클라이언트가 설치되어 있어야 한다");
+    if (/ENOENT/i.test(msg)) throw new Error("svn command not found. A Subversion command-line client must be on PATH.");
     throw new Error(msg.slice(0, 500));
   }
-  // 작업 복사본이 아니면 `svn status`는 **경고만 내고 종료코드 0**으로 빈 결과를 준다(W155007).
-  // 그대로 두면 "(변경 없음)"으로 보여 "변경이 없다"고 오해하게 된다 — 경고도 에러로 올린다
+  // Outside a working copy `svn status` only *warns* and exits 0 with empty output (W155007).
+  // Left alone that reads as "no changes" — raise it as an error instead
   if (/W155007|is not a working copy/i.test(stderr)) throw new Error(NOT_WC);
   return stdout;
 }
 
-// XML 엔티티를 되돌린다. svn은 경로·커밋 메시지를 이스케이프해서 넣는다
+// svn escapes paths and messages in its XML
 const unxml = (s: string) =>
   s.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&apos;", "'").replaceAll("&amp;", "&");
 const tag = (xml: string, name: string): string | undefined => {
@@ -70,10 +67,33 @@ const attr = (xml: string, name: string): string | undefined => {
   return m ? unxml(m[1]!) : undefined;
 };
 
-// 경로는 작업 폴더 안인지 검사한다. "-"로 시작하는 값이 옵션으로 해석되지 않게 "--" 뒤에 둔다 (R4)
-const target = (ctx: ToolContext, p?: string) => (p ? ["--", toPosix(safePath(ctx.workspaceRoot, "."), safePath(ctx.workspaceRoot, p)) || "."] : []);
+// Paths must stay inside the working folder (safePath also blocks .env, keys, .git).
+// They go after `--` so a value starting with "-" can never become an option (R4).
+// svn reads the last "@" in a path as a peg revision — "a@b.txt" would mean "a" at revision "b.txt".
+// A trailing "@" ends the path explicitly
+const target = (ctx: ToolContext, p?: string) => {
+  if (!p) return [];
+  const rel = toPosix(safePath(ctx.workspaceRoot, "."), safePath(ctx.workspaceRoot, p)) || ".";
+  return ["--", rel.includes("@") ? `${rel}@` : rel];
+};
 
-// svn status의 item 값 → 한 글자. git status --short와 같은 모양으로 보여 준다
+// Commit dates are UTC in svn's XML. Show them in the server's local time zone —
+// a 08:30 commit in Seoul is still "today" there, not yesterday in UTC
+export const localDate = (iso: string) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+
+// Revisions: numbers, keywords, or {YYYY-MM-DD}. A fixed shape so nothing starting with "-" gets through (R4)
+const rev = z
+  .string()
+  .regex(/^(\d+|HEAD|BASE|COMMITTED|PREV|\{\d{4}-\d{2}-\d{2}\})$/, "Use a revision number, HEAD, BASE, COMMITTED, PREV, or {YYYY-MM-DD}");
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
+const relPath = (what: string) => z.string().describe(`${what}, relative to the working copy root (use /)`);
+
+// svn status item → one letter, shaped like `git status --short`
 const MARK: Record<string, string> = {
   modified: "M", added: "A", deleted: "D", replaced: "R", conflicted: "C",
   unversioned: "?", missing: "!", obstructed: "~", ignored: "I", external: "X", normal: " ",
@@ -82,9 +102,9 @@ const MARK: Record<string, string> = {
 export const svnStatus = defineTool({
   name: "svn_status",
   description:
-    "SVN 작업 복사본에서 커밋하지 않은 변경 파일 목록을 본다. '지금 뭘 고치고 있었지?', '변경 사항 있어?'에 쓴다. 서버를 타지 않아 빠르다. 내용은 svn_diff로 본다.",
+    "List uncommitted changes in the SVN working copy (modified, added, deleted, unversioned files). Use it for 'what was I changing?' or 'are there local changes?'. Local only, no server access. See the content of a change with svn_diff.",
   input: z.object({
-    path: z.string().optional().describe("이 폴더·파일만 본다. 작업 폴더 기준 상대 경로"),
+    path: relPath("Only this file or folder").optional(),
   }),
   async run({ path }, ctx) {
     const out = await svn(ctx, ["status", "--xml"], target(ctx, path));
@@ -96,60 +116,189 @@ export const svnStatus = defineTool({
       const props = attr(entry, "props");
       lines.push(`${MARK[item] ?? "?"}${props === "modified" ? "M" : " "} ${p.replaceAll("\\", "/")}${item === "unversioned" ? "" : ` (${item})`}`);
     }
-    return lines.length ? truncateLines(lines.join("\n"), 200, "path로 폴더를 좁혀라") : "(변경 없음)";
+    return lines.length ? truncateLines(lines.join("\n"), 200, "narrow it with path") : "(no changes)";
   },
 });
+
+// With filters, svn's -l counts commits *before* filtering (`-l 2 --search alice` can return one),
+// and --search matches whole fields, not substrings. So filters scan a window of recent commits and
+// match here. The window keeps a large repository (tens of thousands of revisions) from being read whole
+const SCAN = 1000;
+const NOT_PULLED = "(not in working copy yet)";
+
+// The day after D, for an inclusive `until`. svn's {D} means "as of D 00:00"
+const nextDay = (d: string) => {
+  const t = new Date(`${d}T00:00:00`);
+  t.setDate(t.getDate() + 1);
+  return localDate(t.toISOString());
+};
 
 export const svnLog = defineTool({
   name: "svn_log",
   description:
-    "SVN 최근 커밋 목록(리비전, 날짜, 작성자, 메시지)을 서버에서 본다. 최근 변경 요약이나 특정 파일의 이력 확인에 쓴다. 저장소 서버가 필요하다 — 연결이 안 되면 svn_status·svn_diff만 쓴다. 서버의 최신 커밋까지 보이고, 작업 복사본에 아직 받지 않은(svn update 전) 커밋에는 표시가 붙는다.",
+    "List commits (revision, date, author, message) from the repository server, newest first. Use it to summarize recent changes, see a file's history, or find who committed what and when. Shows the server's latest commits; ones newer than the working copy (not yet `svn update`d) are marked, because their code is not in the local files yet. Needs the server — if it is unreachable, use svn_status and svn_diff.",
   input: z.object({
-    count: z.number().int().min(1).max(50).optional().describe("가져올 커밋 수. 기본 10, 최대 50"),
-    path: z.string().optional().describe("이 파일·폴더를 바꾼 커밋만. 작업 폴더 기준 상대 경로"),
+    count: z.number().int().min(1).max(100).optional().describe("How many commits to return. Default 10, max 100"),
+    path: relPath("Only commits that touched this file or folder").optional(),
+    author: z.string().min(1).max(100).optional().describe("Only commits by this author (case-insensitive, partial match)"),
+    query: z.string().min(1).max(200).optional().describe("Only commits whose message contains this text (case-insensitive)"),
+    since: day.optional().describe("Only commits on or after this day, YYYY-MM-DD"),
+    until: day.optional().describe("Only commits on or before this day, YYYY-MM-DD"),
   }),
-  async run({ count = 10, path }, ctx) {
-    // R158: 서버의 최신(HEAD)부터 본다. `svn log`는 리비전을 안 주면 작업 복사본이 받아 둔 리비전(BASE)까지만
-    // 보여 준다 — Windows에서 "최근 커밋"을 물었더니 어제·오늘 올린 커밋이 빠졌다 (2026-12-16 사용자).
-    // 사람이 "최근 커밋"을 물으면 뜻하는 것은 서버의 최근이다
-    const out = await svn(ctx, ["log", "--xml", "-r", "HEAD:1", `-l${count}`], target(ctx, path));
-    // 받아 둔 리비전은 로컬에서 읽는다 (서버에 묻지 않는다). 그보다 새 커밋은 작업 복사본의 파일에 아직 없다 —
-    // 그걸 모르면 "r7835에서 고친 코드"를 작업 폴더에서 찾다가 못 찾는다
+  async run({ count = 10, path, author, query, since, until }, ctx) {
+    const filtered = Boolean(author || query || since || until);
+    // (R158) Start from the server's HEAD. Without -r, `svn log` stops at the working copy's BASE revision:
+    // asked for "recent commits", it left out what teammates committed since the last update.
+    // When someone asks for recent commits they mean the server's
+    const range = `${until ? `{${nextDay(until)}}` : "HEAD"}:${since ? `{${since}}` : "1"}`;
+    const out = await svn(ctx, ["log", "--xml", "-r", range, `-l${filtered ? SCAN : count}`], target(ctx, path));
+    // BASE comes from local metadata (no server call). Newer commits are not in the local files —
+    // without that note an agent goes looking for "the code changed in r1205" and cannot find it
     const base = Number((await svn(ctx, ["info", "--show-item", "revision"], target(ctx, path))).trim()) || 0;
+    const a = author?.toLowerCase();
+    const q = query?.toLowerCase();
     const entries: string[] = [];
+    let scanned = 0;
     for (const m of out.matchAll(/<logentry\b[\s\S]*?<\/logentry>/g)) {
+      scanned++;
       const e = m[0];
-      const rev = attr(e, "revision") ?? "?";
-      const date = (tag(e, "date") ?? "").slice(0, 10);
-      const author = tag(e, "author") ?? "?";
-      const msg = (tag(e, "msg") ?? "").trim().split("\n")[0] ?? "";
-      entries.push(`r${rev} ${date} ${author} ${msg}${base && Number(rev) > base ? " (작업 복사본에 아직 없음)" : ""}`);
+      const revision = attr(e, "revision") ?? "?";
+      const date = localDate(tag(e, "date") ?? "");
+      const who = tag(e, "author") ?? "?";
+      const msg = (tag(e, "msg") ?? "").trim();
+      // {D} bounds are "as of D 00:00", which can pull in one commit from the day before — check the date here too
+      if (since && date < since) continue;
+      if (until && date > until) continue;
+      if (a && !who.toLowerCase().includes(a)) continue;
+      if (q && !msg.toLowerCase().includes(q)) continue;
+      entries.push(`r${revision} ${date} ${who} ${msg.split("\n")[0]}${base && Number(revision) > base ? ` ${NOT_PULLED}` : ""}`);
+      if (entries.length === count) break;
     }
-    if (!entries.length) return "(커밋 없음)";
-    const behind = entries.some(e => e.endsWith("(작업 복사본에 아직 없음)"));
-    return behind ? `${entries.join("\n")}\n(작업 복사본은 r${base}까지 받아 둠. 그 뒤 커밋의 코드는 svn update 전이라 작업 폴더에 없다)` : entries.join("\n");
+    const notes: string[] = [];
+    if (entries.some(e => e.endsWith(NOT_PULLED))) {
+      notes.push(`(working copy is at r${base}; code from later commits is not in the local files until svn update)`);
+    }
+    if (filtered && scanned === SCAN && entries.length < count) {
+      notes.push(`(searched only the latest ${SCAN} commits in this range; narrow it with since/until to look further back)`);
+    }
+    if (!entries.length) return ["(no matching commits)", ...notes].join("\n");
+    return [...entries, ...notes].join("\n");
   },
 });
 
 const MAX_DIFF_LINES = 300;
 
-// 리비전은 숫자·HEAD·BASE·날짜만. "-"로 시작하는 값이 옵션이 되지 않게 형식을 고정한다 (R4)
-const rev = z
-  .string()
-  .regex(/^(\d+|HEAD|BASE|COMMITTED|PREV|\{\d{4}-\d{2}-\d{2}\})$/, "리비전 번호, HEAD·BASE·COMMITTED·PREV, 또는 {YYYY-MM-DD}만 허용");
-
 export const svnDiff = defineTool({
   name: "svn_diff",
   description:
-    "SVN 변경 내용을 diff로 본다. 기본은 커밋하지 않은 변경(서버를 타지 않는다). revision을 주면 그 리비전과 지금을 비교한다. path로 범위를 좁힌다.",
+    "Show changes as a unified diff. By default: uncommitted local changes (no server access). With revision: compare that revision with the working copy. Narrow it with path.",
   input: z.object({
-    revision: rev.optional().describe("이 리비전과 작업 복사본을 비교. 예: 7800, HEAD, {2026-11-01}"),
-    path: z.string().optional().describe("작업 폴더 기준 상대 경로"),
+    revision: rev.optional().describe("Compare this revision with the working copy. e.g. 1200, HEAD, {2026-11-01}"),
+    path: relPath("Only this file or folder").optional(),
   }),
   async run({ revision, path }, ctx) {
     const out = await svn(ctx, ["diff", "--internal-diff", ...(revision ? ["-r", revision] : [])], target(ctx, path));
-    return truncateLines(out, MAX_DIFF_LINES, "path로 파일을 좁혀라") || "(변경 없음)";
+    return truncateLines(out, MAX_DIFF_LINES, "narrow it with path") || "(no changes)";
   },
 });
 
-export const svnTools = [svnStatus, svnLog, svnDiff];
+export const svnInfo = defineTool({
+  name: "svn_info",
+  description:
+    "Show where the working copy points (repository URL, branch path) and how up to date it is: the revision it was updated to, and how many commits the server has beyond that. Use it first when unsure which branch this is, or whether local files are behind the server.",
+  input: z.object({
+    path: relPath("A file or folder to describe instead of the root").optional(),
+  }),
+  async run({ path }, ctx) {
+    const xml = await svn(ctx, ["info", "--xml"], target(ctx, path));
+    const entry = /<entry\b[\s\S]*?<\/entry>/.exec(xml)?.[0];
+    if (!entry) throw new Error(NOT_WC);
+    const url = tag(entry, "url") ?? "?";
+    const root = tag(entry, "root") ?? "";
+    const base = Number(attr(entry, "revision")) || 0;
+    const commit = /<commit\b[\s\S]*?<\/commit>/.exec(entry)?.[0] ?? "";
+    const lines = [
+      `url: ${url}`,
+      ...(root ? [`repository root: ${root}`, `path in repository: ${url.startsWith(root) ? url.slice(root.length) || "/" : "?"}`] : []),
+      `working copy revision: r${base}`,
+      `last changed: r${attr(commit, "revision") ?? "?"} ${localDate(tag(commit, "date") ?? "")} ${tag(commit, "author") ?? "?"}`,
+    ];
+    // HEAD needs the server. Not reaching it is common (VPN off) — report what is known locally instead of failing
+    try {
+      const head = Number((await svn(ctx, ["info", "--show-item", "revision", "-r", "HEAD"], target(ctx, path))).trim());
+      lines.push(
+        head > base
+          ? `server HEAD: r${head} — working copy is behind; repository revisions after r${base} are not in the local files (svn log shows them)`
+          : `server HEAD: r${head} — up to date`,
+      );
+    } catch (e) {
+      lines.push(`server HEAD: unknown (${(e as Error).message.split("\n")[0]})`);
+    }
+    return lines.join("\n");
+  },
+});
+
+const MAX_FILE_LINES = 400;
+
+// Line range shared by blame and cat. 1-based, inclusive
+const lineRange = {
+  startLine: z.number().int().min(1).optional().describe("First line to show (1-based). Default 1"),
+  endLine: z.number().int().min(1).optional().describe(`Last line to show. Default start + ${MAX_FILE_LINES - 1}`),
+};
+function sliceLines(lines: string[], startLine = 1, endLine?: number) {
+  const end = Math.min(lines.length, endLine ?? startLine + MAX_FILE_LINES - 1, startLine + MAX_FILE_LINES - 1);
+  const shown = lines.slice(startLine - 1, end);
+  const more = end < lines.length ? `\n... (lines ${end + 1}-${lines.length} not shown; use startLine)` : "";
+  return { shown, more, first: startLine };
+}
+const fileLines = (text: string) => {
+  const lines = text.split(/\r?\n/);
+  if (lines.at(-1) === "") lines.pop();
+  return lines;
+};
+
+export const svnBlame = defineTool({
+  name: "svn_blame",
+  description:
+    "Show who last changed each line of a file, in which revision and when (svn blame). Use it to find why a line looks the way it does: blame the lines, then read that revision's message with svn_log or its change with svn_diff. Reads the committed version (BASE by default), so uncommitted edits are not included. Needs the server for history.",
+  input: z.object({
+    path: relPath("The file to blame"),
+    revision: rev.optional().describe("Blame the file as of this revision. Default BASE (what the working copy was updated to)"),
+    ...lineRange,
+  }),
+  async run({ path, revision = "BASE", startLine, endLine }, ctx) {
+    const t = target(ctx, path);
+    // blame --xml has revision/author/date per line but no text; the text comes from cat at the same revision
+    const [xml, text] = await Promise.all([svn(ctx, ["blame", "--xml", "-r", revision], t), svn(ctx, ["cat", "-r", revision], t)]);
+    const who = new Map<number, string>();
+    for (const m of xml.matchAll(/<entry\b[\s\S]*?<\/entry>/g)) {
+      const e = m[0];
+      const n = Number(attr(e, "line-number"));
+      const commit = /<commit\b[\s\S]*?<\/commit>/.exec(e)?.[0];
+      who.set(n, commit ? `r${attr(commit, "revision")} ${tag(commit, "author") ?? "?"} ${localDate(tag(commit, "date") ?? "")}` : "(uncommitted)");
+    }
+    const { shown, more, first } = sliceLines(fileLines(text), startLine, endLine);
+    if (!shown.length) return "(no lines in that range)";
+    const width = Math.max(...shown.map((_, i) => (who.get(first + i) ?? "").length));
+    return shown.map((l, i) => `${String(first + i).padStart(5)} ${(who.get(first + i) ?? "").padEnd(width)} | ${l}`).join("\n") + more;
+  },
+});
+
+export const svnCat = defineTool({
+  name: "svn_cat",
+  description:
+    "Show a file's content as of a revision: BASE (the pristine copy before your local edits, offline), a past revision, or HEAD (the server's latest, which may not be in the working copy yet). Use it to compare old and new code or read code from a commit not yet updated locally.",
+  input: z.object({
+    path: relPath("The file to show"),
+    revision: rev.optional().describe("Which version. Default BASE. e.g. 1200, HEAD, PREV, {2026-11-01}"),
+    ...lineRange,
+  }),
+  async run({ path, revision = "BASE", startLine, endLine }, ctx) {
+    const text = await svn(ctx, ["cat", "-r", revision], target(ctx, path));
+    const { shown, more, first } = sliceLines(fileLines(text), startLine, endLine);
+    if (!shown.length) return "(no lines in that range)";
+    return shown.map((l, i) => `${String(first + i).padStart(5)}\t${l}`).join("\n") + more;
+  },
+});
+
+export const svnTools = [svnStatus, svnLog, svnDiff, svnInfo, svnBlame, svnCat];

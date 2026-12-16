@@ -52,7 +52,7 @@ afterAll(async () => client?.close());
 const text = (r: any) => r.content.map((c: any) => c.text).join("\n");
 
 describe("MCP 서버", () => {
-  it("svn 도구 셋을 같은 이름·설명으로, 모두 읽기 전용으로 내보낸다", async () => {
+  it("svn 도구 여섯을 같은 이름·설명으로, 모두 읽기 전용으로 내보낸다", async () => {
     const { tools } = await client.listTools();
     expect(tools.map(t => t.name).sort()).toEqual(svnTools.map(t => t.name).sort());
     for (const t of tools) {
@@ -60,9 +60,10 @@ describe("MCP 서버", () => {
       expect(t.annotations?.readOnlyHint).toBe(true);
       expect(t.annotations?.destructiveHint).toBe(false);
     }
-    // svn_log만 저장소 서버에 묻는다
-    expect(tools.find(t => t.name === "svn_log")!.annotations?.openWorldHint).toBe(true);
-    expect(tools.find(t => t.name === "svn_status")!.annotations?.openWorldHint).toBe(false);
+    // status·diff만 로컬이다. 나머지는 저장소 서버에 물을 수 있다
+    const open = (n: string) => tools.find(t => t.name === n)!.annotations?.openWorldHint;
+    expect(["svn_status", "svn_diff"].map(open)).toEqual([false, false]);
+    expect(["svn_log", "svn_info", "svn_blame", "svn_cat"].map(open)).toEqual([true, true, true, true]);
   });
 
   it.runIf(hasSvn)("도구를 부르면 작업 복사본을 읽는다", async () => {
@@ -78,12 +79,12 @@ describe("MCP 서버", () => {
   it("작업 폴더 밖, 비밀 파일, 옵션 주입은 결과로 거부한다 (서버는 죽지 않는다)", async () => {
     const out = await client.callTool({ name: "svn_diff", arguments: { path: "../../etc" } });
     expect(out.isError).toBe(true);
-    expect(text(out)).toMatch(/^ERROR: 작업 폴더 밖 경로/);
+    expect(text(out)).toMatch(/^ERROR: Path is outside the working copy/);
     const env = await client.callTool({ name: "svn_diff", arguments: { path: ".env" } });
-    expect(text(env)).toMatch(/^ERROR: 접근 금지 경로/);
+    expect(text(env)).toMatch(/^ERROR: Access denied/);
     const inj = await client.callTool({ name: "svn_diff", arguments: { revision: "--diff-cmd=evil" } });
     expect(inj.isError).toBe(true);
     // 거부한 뒤에도 서버가 계속 답한다
-    expect((await client.listTools()).tools.length).toBe(3);
+    expect((await client.listTools()).tools.length).toBe(6);
   });
 });
