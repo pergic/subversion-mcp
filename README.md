@@ -9,7 +9,7 @@
 
 Claude Code·Cursor·VS Code 같은 AI 에이전트에 Subversion(SVN) 도구 여섯 개를 붙이는 MCP 서버입니다. "어제 팀에서 뭐가 바뀌었어?", "이 줄은 누가 왜 고쳤어?", "내가 지금 뭘 고치고 있었지?"를 AI가 직접 저장소를 보고 답합니다. `svn update`·`commit`·`revert`는 없습니다. 작업 복사본을 바꾸는 일은 사람이 정합니다.
 
-[English](README-EN.md) · [도구](#도구) · [안전 설계](#안전-설계) · [검증](#검증) · [자주 묻는 질문](#자주-묻는-질문)
+[English](README-EN.md) · [Windows 설명서](docs/install-windows.md) · [macOS·Linux 설명서](docs/install-macos-linux.md) · [도구](#도구) · [안전 설계](#안전-설계) · [검증](#검증) · [자주 묻는 질문](#자주-묻는-질문)
 
 - 🔒 **읽기 전용**: 도구 여섯 개 모두 `readOnlyHint`. 경로는 작업 폴더 안으로 묶고, `.env`·키 파일·`.git`은 막고, AI가 준 값은 svn 옵션이 되지 못합니다
 - 🇰🇷 **한글이 깨지지 않습니다**: 한국어 Windows(CP949)에서 매일 쓰며 다듬었습니다. 커밋 메시지·파일 이름은 svn의 XML 출력(항상 UTF-8)으로 읽습니다
@@ -21,6 +21,8 @@ Claude Code·Cursor·VS Code 같은 AI 에이전트에 Subversion(SVN) 도구 �
 Node.js **20 이상** · svn 명령줄 클라이언트 **1.8 이상**(`svn`이 PATH에 있어야 합니다) · macOS / Linux / Windows
 
 설치할 것은 없습니다. 아래처럼 클라이언트에 등록하면 `npx`가 받아서 실행합니다.
+
+**운영체제별 자세한 설명서**: [Windows](docs/install-windows.md) (TortoiseSVN 명령줄 도구, 인증, 프록시, 문제 해결) · [macOS·Linux](docs/install-macos-linux.md) (Ubuntu, RHEL·Rocky, CentOS 7)
 
 ### AI 에이전트에 연결
 

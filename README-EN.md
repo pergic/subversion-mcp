@@ -22,6 +22,8 @@ Node.js **20+** · the svn command-line client, **1.8+** (`svn` on PATH) · macO
 
 Nothing to install by hand: register it with your client as below and `npx` fetches and runs it.
 
+**Detailed setup guides (in Korean)**: [Windows](docs/install-windows.md) (TortoiseSVN command-line tools, credentials, proxies, troubleshooting) · [macOS·Linux](docs/install-macos-linux.md) (Ubuntu, RHEL/Rocky, CentOS 7)
+
 ### Connect an AI agent
 
 | Client | How |
