@@ -93,7 +93,7 @@ r1205 2026-12-14 alice Add login rate limit
 
 | Item | Result |
 | --- | --- |
-| Tests | 88, run against temporary repositories with the real svn CLI (Korean messages and paths, file names with `@`, server commits not yet pulled) |
+| Tests | 89, run against temporary repositories with the real svn CLI (Korean messages and paths, file names with `@`, server commits not yet pulled) |
 | Operating systems | GitHub Actions on Ubuntu, macOS and Windows; Node 22, 24 and 26 |
 | Node 20 | The npm package installed on Node 20, then all six tools called over MCP (smoke test) |
 | Mutation testing | [Stryker](https://stryker-mutator.io/): **95.6%** of 727 mutants killed. Survivors are fallbacks for output the real svn never produces, and a Windows-only branch |
@@ -108,6 +108,8 @@ You need the command-line `svn`. On Windows, pick "command line client tools" wh
 
 **Q. Are non-English commit messages safe on Windows?**
 `status`, `log`, `info` and `blame` read `--xml`, so yes. `diff` and `cat` pass file content through as raw bytes: UTF-8 sources look right, while a repository whose source files are themselves saved in a legacy code page may show garbled content.
+
+Windows svn receives command-line arguments in the system code page, so a path containing characters outside it (say, a Korean file name on English Windows) cannot be passed as `path`. Such files still show up in status, log and diff.
 
 **Q. I registered it with `npx` on Windows and the server does not start.**
 Some clients cannot run `npx` directly on Windows. Prefix it with `cmd /c`: `cmd /c npx -y subversion-mcp@latest`. For Claude Code: `claude mcp add svn -- cmd /c npx -y subversion-mcp@latest`.

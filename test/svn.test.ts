@@ -15,7 +15,7 @@ function workingCopy() {
   const wc = tmp("svnmcp-svnwc-");
   // 픽스처의 한글 커밋 메시지는 svn이 "로컬 인코딩"으로 읽는다. macOS·Linux에서 LC_ALL=C면 그게 ASCII라
   // commit이 E000022로 거부된다(Mac에서 발견). UTF-8 로케일로 넣는다. Windows는 LC_ALL을 보지 않고 코드페이지를 쓴다.
-  // 도구 자체는 LC_ALL=C 그대로다 — 읽기(status·log --xml, diff)는 macOS에서도 한글이 깨지지 않는 것을 확인했다
+  // 도구 자체는 svnEnv의 C.UTF-8을 쓴다 (Linux에서 C면 한글 파일 이름 하나에 status·diff가 E000022로 실패했다)
   const utf8 = process.platform === "darwin" ? "en_US.UTF-8" : "C.UTF-8";
   // guard-ok: 테스트가 임시 저장소에서 svn을 돌린다. 비밀을 쓰지 않고 밖으로 나가지 않는다
   const svn = (...a: string[]) => execFileSync("svn", a, { cwd: wc, encoding: "utf8", env: { ...process.env, LC_ALL: utf8 }, timeout: 20_000 });
@@ -56,7 +56,8 @@ describe("svn 도구 (R104)", () => {
     const svn2 = (...a: string[]) => execFileSync("svn", a, { cwd: other, encoding: "utf8", env: { ...process.env, LC_ALL: utf8 }, timeout: 20_000 });
     execFileSync("svn", ["checkout", `file:///${repo}`, other, "--non-interactive"], { stdio: "ignore", timeout: 20_000 });
     writeFileSync(path.join(other, "어제.txt"), "x\n");
-    svn2("add", "어제.txt");
+    // 파일 이름을 인자로 주지 않는다: Windows의 svn은 인자를 시스템 코드페이지로 받아 영어 Windows(CI)에서 "??.txt"가 된다
+    svn2("add", "--force", ".");
     svn2("commit", ...message("어제 올린 커밋"), "--non-interactive");
     const out = await svnLog.run({ count: 5 }, ctx);
     expect(out.split("\n")).toEqual([
@@ -76,7 +77,7 @@ describe("svn 도구 (R104)", () => {
   it.runIf(hasSvn)("svn_diff: 헤더는 영어 ASCII, 내용은 UTF-8 그대로", async () => {
     const { ctx } = workingCopy();
     const out = await svnDiff.run({}, ctx);
-    expect(out).toContain("--- note.txt\t(revision 1)"); // LC_ALL=C 덕에 "리비전"이 아니다
+    expect(out).toContain("--- note.txt\t(revision 1)"); // C 로케일 덕에 "리비전"이 아니다
     expect(out).toContain('+const added = "바뀐 줄 추가";'); // 내용의 한글은 그대로
   });
 
@@ -273,8 +274,8 @@ describe("localDate", () => {
 describe("svn에 넘기는 환경 (R141)", () => {
   it("메시지를 영어로 고정한다 — gettext는 LANGUAGE를 LC_ALL보다 먼저 본다", () => {
     const e = svnEnv({ LANG: "ko_KR.UTF-8", LC_ALL: "ko_KR.UTF-8", LANGUAGE: "ko", PATH: "/usr/bin" });
-    expect(e.LC_ALL).toBe("C");
-    expect(e.LANG).toBe("C");
+    expect(e.LC_ALL).toBe("C.UTF-8"); // C의 영어 메시지 + UTF-8 파일 이름
+    expect(e.LANG).toBe("C.UTF-8");
     expect(e.LANGUAGE).toBe("");
   });
 

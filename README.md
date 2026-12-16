@@ -93,7 +93,7 @@ r1205 2026-12-14 alice Add login rate limit
 
 | 항목 | 결과 |
 | --- | --- |
-| 테스트 | 88개. 임시 저장소를 만들어 실제 svn CLI로 실행 (한글 메시지·경로, `@`가 든 파일 이름, 받지 않은 서버 커밋) |
+| 테스트 | 89개. 임시 저장소를 만들어 실제 svn CLI로 실행 (한글 메시지·경로, `@`가 든 파일 이름, 받지 않은 서버 커밋) |
 | 운영체제 | GitHub Actions에서 Ubuntu·macOS·Windows, Node 22·24·26 |
 | Node 20 | npm 꾸러미를 Node 20에 설치해 MCP로 도구 여섯 개를 부르는 스모크 테스트 |
 | 변이 테스트 | [Stryker](https://stryker-mutator.io/) 727개 변이 중 **95.6%** 검출. 남은 것은 실제 svn이 내지 않는 출력의 대비값과 Windows 전용 분기 |
@@ -108,6 +108,8 @@ r1205 2026-12-14 alice Add login rate limit
 
 **Q. 한국어 Windows에서 커밋 메시지가 깨지지 않나요?**
 `status`·`log`·`info`·`blame`은 `--xml`로 읽어서 깨지지 않습니다. `diff`·`cat`은 파일 내용을 바이트 그대로 넘기므로 UTF-8 소스는 그대로 보이고, 소스 파일 자체가 CP949로 저장된 저장소는 내용이 깨져 보일 수 있습니다.
+
+Windows의 svn은 명령줄 인자를 시스템 코드 페이지로 받습니다. 그래서 코드 페이지에 없는 글자가 든 경로(예: 영어 Windows에서 한글 파일 이름)는 `path`로 지정할 수 없습니다. 목록·로그·diff에는 그대로 보입니다.
 
 **Q. Windows에서 `npx`로 등록했는데 서버가 안 뜹니다.**
 일부 클라이언트는 Windows에서 `npx`를 직접 실행하지 못합니다. `cmd /c npx -y subversion-mcp@latest`처럼 `cmd /c`를 앞에 붙이세요. Claude Code는 `claude mcp add svn -- cmd /c npx -y subversion-mcp@latest`입니다.

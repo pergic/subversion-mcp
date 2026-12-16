@@ -66,7 +66,7 @@ describe("svn 오류를 다음 행동을 알려 주는 말로 바꾼다", () => 
     const [cmd, args, opts] = mockRun.mock.calls[0]!;
     expect(cmd).toBe("svn");
     expect(args).toEqual(["status", "--xml", "--non-interactive", "--", "src/a b.txt"]);
-    expect(opts).toMatchObject({ cwd: ctx.workspaceRoot, env: { LC_ALL: "C", LANGUAGE: "" } });
+    expect(opts).toMatchObject({ cwd: ctx.workspaceRoot, env: { LC_ALL: "C.UTF-8", LANG: "C.UTF-8", LANGUAGE: "" } });
   });
 
   it("svn_log: 필터가 없으면 count만큼, 있으면 최근 1000개를 읽어 여기서 거른다", async () => {
@@ -155,6 +155,11 @@ describe("svn XML 읽기 (모의 출력)", () => {
     mockRun.mockReturnValueOnce(ok(""));
     await svnStatus.run({ path: "." }, ctx);
     expect(mockRun.mock.calls[0]![1]).toEqual(["status", "--xml", "--non-interactive", "--", "."]);
+  });
+
+  it("svn_log: CRLF 메시지(Windows)도 첫 줄만", async () => {
+    mockRun.mockReturnValueOnce(ok('<log><logentry revision="3"><author>a</author><date>2026-11-01T03:00:00Z</date><msg>Title\r\nbody\r\n</msg></logentry></log>')).mockReturnValueOnce(ok("3\n"));
+    expect(await svnLog.run({}, ctx)).toMatch(/^r3 \S+ a Title$/);
   });
 
   it("svn_log: 빠진 필드는 ?·빈 값으로", async () => {

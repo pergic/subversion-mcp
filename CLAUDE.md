@@ -27,7 +27,7 @@ npm run dev         # run from source
 
 - **Read-only.** No `svn update`, `commit`, `revert`, `cleanup`. Changing a working copy is the user's decision
 - Model-supplied values never become options: paths go after `--`, revisions/dates are regex-checked
-- Never pass the whole environment to svn (`svnEnv`). Keep `LC_ALL=C` and `LANGUAGE=""`
+- Never pass the whole environment to svn (`svnEnv`). Keep `LC_ALL=C.UTF-8` (English messages, UTF-8 file names; plain `C` breaks non-ASCII names on Linux) and `LANGUAGE=""`
 - Prefer `--xml` output: it is always UTF-8, while plain output follows the system code page (CP949 on Korean Windows)
 - Tool descriptions and output are English. Test names and some comments are Korean (inherited from foreman)
 - `R123`-style numbers in comments point to foreman's improvement log

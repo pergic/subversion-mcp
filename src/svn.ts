@@ -12,7 +12,7 @@ import { run, truncateLines } from "./util.js";
 // CP949, which comes out garbled when read as UTF-8. LANG=C only made the messages English; commit messages
 // stayed garbled. So:
 //   - status, log, info, blame: use --xml. svn's XML output is always UTF-8 (commit messages and paths included)
-//   - diff, cat: no XML. LC_ALL=C makes the headers ASCII; file content passes through as raw bytes
+//   - diff, cat: no XML. The C locale makes the headers English ASCII; file content passes through as raw bytes
 //     (fine for UTF-8 sources; a CP949-encoded repository would still show garbled content — a known limit)
 //
 // `diff-cmd` in ~/.subversion/config runs an external program → --internal-diff turns it off.
@@ -23,8 +23,11 @@ const SAFE = ["--non-interactive"];
 // API keys included. safeEnv keeps an allow-list (PATH, HOME/APPDATA for ~/.subversion credentials,
 // SVN_SSH/SSH_AUTH_SOCK for svn+ssh, proxy variables). LANGUAGE must be cleared too: gettext reads it
 // *before* LC_ALL, so LANGUAGE=ko keeps svn talking Korean even with LC_ALL=C.
+// C.UTF-8, not plain C: on Linux svn converts file names through the locale, and under C a single
+// non-ASCII name in the working copy made status and diff fail with E000022 (found by the first Linux CI run).
+// Messages stay English (the C locale's). macOS svn uses UTF-8 names either way; Windows ignores LC_ALL
 export function svnEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  return { ...safeEnv(env), LC_ALL: "C", LANG: "C", LANGUAGE: "" };
+  return { ...safeEnv(env), LC_ALL: "C.UTF-8", LANG: "C.UTF-8", LANGUAGE: "" };
 }
 
 const NOT_WC = "Not an SVN working copy. The svn tools cannot be used in this folder.";
@@ -165,13 +168,14 @@ export const svnLog = defineTool({
       const revision = attr(e, "revision") ?? "?";
       const date = localDate(tag(e, "date") ?? "");
       const who = tag(e, "author") ?? "?";
+      // Windows svn prints multi-line messages with CRLF
       const msg = (tag(e, "msg") ?? "").trim();
       // {D} bounds are "as of D 00:00", which can pull in one commit from the day before — check the date here too
       if (since && date < since) continue;
       if (until && date > until) continue;
       if (a && !who.toLowerCase().includes(a)) continue;
       if (q && !msg.toLowerCase().includes(q)) continue;
-      entries.push(`r${revision} ${date} ${who} ${msg.split("\n")[0]}${base && Number(revision) > base ? ` ${NOT_PULLED}` : ""}`);
+      entries.push(`r${revision} ${date} ${who} ${msg.split(/\r?\n/)[0]}${base && Number(revision) > base ? ` ${NOT_PULLED}` : ""}`);
       if (entries.length === count) break;
     }
     const notes: string[] = [];
