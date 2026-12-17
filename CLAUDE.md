@@ -36,7 +36,7 @@ npm run dev         # run from source
 - Do not mention the private project these tools came from (code, docs, README)
 - Never put company names, internal hosts or real repository data in code, tests or docs. Test data is synthetic
 
-## Status (2026-12-16)
+## Status (2026-12-17)
 
 1. ✅ Extract the svn tools into their own server
 2. ✅ English descriptions; `svn_info`, `svn_blame`, `svn_cat`; `svn_log` filters (author, query, since, until)
@@ -44,6 +44,7 @@ npm run dev         # run from source
 4. ✅ Release: README (Korean + English), install buttons, GitHub repo, npm `subversion-mcp@0.1.0`, GitHub release `v0.1.0`, MCP Registry `io.github.pergic/subversion-mcp` (all 2026-12-16)
 5. ✅ 0.1.1 (2026-12-16): svn 1.8 support (`svn_log` failed and `svn_info` had no HEAD on a real TortoiseSVN 1.8.17 install); install guides for Windows and macOS/Linux, Korean + English
 6. ✅ 0.2.0 (2026-12-16): `encoding` option for `svn_diff`, `svn_cat`, `svn_blame` (legacy-encoded sources, decided line by line). 98 tests, mutation 95.3%, CI green on all three OSes (CP949 file committed to real svn). npm, release `v0.2.0` (`f625b1a`), MCP Registry 0.2.0 latest
+7. ✅ 0.3.0 (2026-12-17): several working copies in one server (`--root` repeatable, `name=folder`; `project` input, status/log/info cover all when it is left out). 112 tests, mutation 95.6% (`projects.ts` 100%), smoke runs two roots, CI green on all three OSes. npm, release `v0.3.0` (`f79cd76`), MCP Registry 0.3.0 latest with `--root` `isRepeated`
 
 ## Releasing
 
@@ -65,4 +66,6 @@ npm run dev         # run from source
 - `svn log` without `-r` stops at the working copy's BASE: commits made after the last update are missing. Always `-r HEAD:...`
 - `svn blame --xml` has no line text; text comes from `svn cat` at the same revision
 - A path with `@` needs a trailing `@` or svn reads it as a peg revision
+- `npm publish` with 2FA may print an npmjs.com auth URL: the upload happens after the browser approval. The new version can take several minutes to appear in `npm view` (0.3.0 took about 7). A logged-out publish fails as `404 Not Found - PUT`, not 401: check `npm whoami`
+- zsh does not expand `~` after `=` (`--root name=~/x` stays literal; bash expands it). Docs use `$HOME` in `name=folder` examples
 - `{YYYY-MM-DD}` revisions mean "as of 00:00 that day" — `until` uses the next day, and dates are re-checked in code
