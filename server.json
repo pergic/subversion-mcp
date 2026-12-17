@@ -3,7 +3,7 @@
   "name": "io.github.pergic/subversion-mcp",
   "title": "Subversion (SVN)",
   "description": "Read-only SVN tools: status, diff, log with filters, info, blame and cat for a working copy.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "websiteUrl": "https://github.com/pergic/subversion-mcp",
   "repository": {
     "url": "https://github.com/pergic/subversion-mcp",
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "subversion-mcp",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
@@ -22,15 +22,16 @@
         {
           "type": "named",
           "name": "--root",
-          "description": "The SVN working copy to read. Defaults to SVN_MCP_ROOT, then the folder the server starts in",
+          "description": "An SVN working copy to read. Repeat it for several (name=folder to name one). Defaults to SVN_MCP_ROOT, then the folder the server starts in",
           "isRequired": false,
-          "format": "filepath"
+          "format": "filepath",
+          "isRepeated": true
         }
       ],
       "environmentVariables": [
         {
           "name": "SVN_MCP_ROOT",
-          "description": "The SVN working copy to read, when --root is not given",
+          "description": "SVN working copies to read when --root is not given; several separated by ; (Windows) or : (elsewhere)",
           "isRequired": false,
           "format": "filepath"
         }

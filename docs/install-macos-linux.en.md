@@ -119,6 +119,12 @@ To use the same working copy wherever you start:
 claude mcp add svn -s user -- npx -y subversion-mcp@latest --root ~/work/my-project
 ```
 
+For several working copies in one server, give `--root` more than once. Each is named after its folder, or pick a name with `--root orders=$HOME/work/order` (zsh does not expand a `~` after `=`, hence `$HOME`). Ask "summarize yesterday's commits" and you get all of them, grouped by name. Details are in the [README](../README-EN.md#several-working-copies).
+
+```bash
+claude mcp add svn -s user -- npx -y subversion-mcp@latest --root ~/work/api --root ~/work/web
+```
+
 `claude mcp list` should show `✓ Connected`, and `/mcp` inside Claude Code lists six tools.
 
 ### VS Code and Cursor

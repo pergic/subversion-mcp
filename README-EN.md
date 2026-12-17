@@ -38,7 +38,21 @@ Nothing to install by hand: register it with your client as below and `npx` fetc
 
 ### Working folder
 
-The server looks at one working copy, chosen in this order: `--root <folder>` → the `SVN_MCP_ROOT` environment variable → the folder the server was started in. Claude Code starts servers in the project folder, so it needs nothing. The VS Code and Cursor buttons pass the open folder with `--root ${workspaceFolder}`.
+The working folder is chosen in this order: `--root <folder>` → the `SVN_MCP_ROOT` environment variable → the folder the server was started in. Claude Code starts servers in the project folder, so it needs nothing. The VS Code and Cursor buttons pass the open folder with `--root ${workspaceFolder}`.
+
+### Several working copies
+
+Give `--root` more than once and one server covers several working copies.
+
+```bash
+claude mcp add svn -s user -- npx -y subversion-mcp@latest --root C:/work/api --root C:/work/web
+```
+
+- Each is named after its folder (`api`, `web`). To pick a name, write `name=folder`: `--root orders=C:/work/order`. Folders with the same name must be named
+- Every tool gets a `project` input. Left out, `svn_status`, `svn_log` and `svn_info` cover all working copies, grouped by name, so "summarize yesterday's commits" is one call. `svn_diff`, `svn_blame` and `svn_cat` need one
+- If one server is unreachable (VPN and the like), the others' results still come back and only that one shows `ERROR:`
+- In `SVN_MCP_ROOT`, separate folders with the path delimiter (`;` on Windows, `:` elsewhere)
+- With a single folder there is no `project` input: existing setups work as before
 
 ### Claude Desktop
 
@@ -95,7 +109,7 @@ r1205 2026-12-14 alice Add login rate limit
 
 | Item | Result |
 | --- | --- |
-| Tests | 98, run against temporary repositories with the real svn CLI (Korean messages and paths, CP949-encoded files, file names with `@`, server commits not yet pulled) |
+| Tests | 112, run against temporary repositories with the real svn CLI (Korean messages and paths, CP949-encoded files, several working copies, file names with `@`, server commits not yet pulled) |
 | Operating systems | GitHub Actions on Ubuntu, macOS and Windows; Node 22, 24 and 26 |
 | Node 20 | The npm package installed on Node 20, then all six tools called over MCP (smoke test) |
 | Mutation testing | [Stryker](https://stryker-mutator.io/): **95.6%** of 727 mutants killed. Survivors are fallbacks for output the real svn never produces, and a Windows-only branch |
@@ -118,6 +132,9 @@ Some clients cannot run `npx` directly on Windows. Prefix it with `cmd /c`: `cmd
 
 **Q. Does it matter which language I ask in?**
 No. The server never sees your prompt: the model turns it into tool arguments (path, revision, author, dates), and the tools' descriptions and output are in English either way. One thing to know: `svn_log`'s `query` matches the text of commit messages as written, so if your team writes commit messages in another language, give the word in that language too ("search for login or ログイン").
+
+**Q. How is this different from registering the server once per project?**
+That works too (with different names, such as `svn-api` and `svn-web`). But each project adds six more tools whose descriptions take up conversation space, and a question about several projects means the AI calls each server and merges the answers. Gathered in one server as in [Several working copies](#several-working-copies), there are still six tools and one call.
 
 **Q. Is it slow on a repository with tens of thousands of commits?**
 Without filters `svn_log` reads only the number of commits asked for; with filters it reads the newest 1000 and tells you to narrow the range with `since`/`until` to look further back.

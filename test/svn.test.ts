@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { safeEnv } from "../src/env.js";
+import { forProjects } from "../src/projects.js";
 import { localDate, svnBlame, svnCat, svnDiff, svnEnv, svnInfo, svnLog, svnStatus } from "../src/svn.js";
 import { hasSvn, message, tmp } from "./helpers.js";
 
@@ -487,5 +488,24 @@ describe("encoding (레거시 인코딩 파일)", () => {
 
   it("모르는 인코딩 이름은 거부한다", () => {
     for (const bad of ["utf-16", "cp1252x", "--diff-cmd", ""]) expect(svnCat.input.safeParse({ path: "a", encoding: bad }).success, bad).toBe(false);
+  });
+});
+
+// 작업 복사본 둘을 서버 하나로: project 없이 부르면 둘 다, 이름별로
+describe("작업 복사본 여러 개 (실제 svn)", () => {
+  it.runIf(hasSvn)("svn_log·svn_status는 둘 다 보여 주고, svn_cat은 고른 쪽 파일을 읽는다", async () => {
+    const a = history();
+    const b = history();
+    writeFileSync(path.join(b.wc, "app.txt"), "web edit, longer than before to change size\n");
+    const projects = [
+      { name: "api", root: a.wc },
+      { name: "web", root: b.wc },
+    ];
+    const log = forProjects(svnLog, projects);
+    expect(await log.run(log.input.parse({ count: 1 }), a.ctx)).toMatch(/^## api\nr5 2026-11-2\d Alice\.Kim Update login copy\n\n## web\nr5 2026-11-2\d Alice\.Kim Update login copy$/);
+    const status = forProjects(svnStatus, projects);
+    expect(await status.run(status.input.parse({}), a.ctx)).toBe("## api\n(no changes)\n\n## web\nM  app.txt (modified)");
+    const cat = forProjects(svnCat, projects);
+    expect(await cat.run(cat.input.parse({ project: "web", path: "app.txt", revision: "1" }), a.ctx)).toBe("    1\talice: Add login page");
   });
 });

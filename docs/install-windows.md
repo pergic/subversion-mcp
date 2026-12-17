@@ -126,6 +126,17 @@ claude mcp add svn -s user -- cmd /c npx -y subversion-mcp@latest --root C:/work
 - `-s user`는 모든 폴더에서 이 서버를 쓴다는 뜻입니다.
 - 경로는 `C:/work/my-project`와 `C:\work\my-project` 둘 다 됩니다. 공백이 있으면 `"C:/work/my project"`처럼 따옴표로 감쌉니다.
 
+**방법 3. 작업 복사본 여러 개를 한 서버로**
+
+```bat
+claude mcp add svn -s user -- cmd /c npx -y subversion-mcp@latest --root C:/work/api --root C:/work/web
+```
+
+- `--root`를 여러 번 줍니다. 이름은 폴더 이름(`api`, `web`)이고, `--root 주문=C:/work/order`처럼 직접 붙일 수도 있습니다. 폴더 이름이 겹치면(예: 두 브랜치가 모두 `trunk`) 이름을 붙여야 합니다.
+- "어제 커밋 전부 요약해줘"처럼 물으면 모든 작업 복사본을 이름별로 묶어 보여 줍니다. 하나만 보려면 "api 쪽 로그 보여줘"처럼 이름을 말하면 됩니다.
+- 한 곳의 서버에 못 닿아도 나머지 결과는 보이고, 그곳만 `ERROR:`로 나옵니다.
+- 서버를 `svn-api`, `svn-web`처럼 따로 등록해도 되지만, 도구가 프로젝트마다 여섯 개씩 늘어납니다.
+
 **확인**
 
 ```bat
@@ -224,7 +235,9 @@ README의 **Cursor에 설치** 단추를 쓰거나, 작업 복사본 폴더에 `
 | `Could not reach the repository server. …` | VPN 꺼짐, 비밀번호 미저장, 인증서 미신뢰, 프록시 | [3단계](#3-svn-인증-확인-가장-많이-막히는-곳)의 확인 명령으로 원인을 봅니다 |
 | `svn: E230001: Server certificate verification failed` | 회사 서버 인증서를 신뢰하지 않음 | [인증서 신뢰](#3-svn-인증-확인-가장-많이-막히는-곳) |
 | `Not an SVN working copy. …` | 작업 폴더가 작업 복사본이 아님 | Claude Code를 작업 복사본 최상위에서 띄우거나 `--root`를 고칩니다 |
-| `Path is outside the working copy root` | 작업 폴더 밖의 경로를 물음 | 다른 작업 복사본이면 그 폴더로 `--root`를 바꿉니다 |
+| `Path is outside the working copy root` | 작업 폴더 밖의 경로를 물음 | 다른 작업 복사본이면 [방법 3](#4-ai-에이전트에-연결)처럼 `--root`로 추가합니다 |
+| `Two working folders are both named "…"` | `--root`로 준 폴더들의 이름이 겹침 | `--root 이름=폴더`로 이름을 붙입니다 |
+| `path needs project` | 작업 복사본이 여럿인데 어느 것인지 말하지 않음 | 질문에 프로젝트 이름을 넣습니다 |
 | `Access denied (secret file, .git or node_modules)` | `.env`·키 파일 같은 비밀 파일 | 일부러 막은 것입니다 |
 
 ### `claude mcp list`에서 ✗ Failed to connect
@@ -293,7 +306,7 @@ WSL 안에서 Claude Code를 띄우면 서버도 WSL(Linux)에서 돕니다. svn
 ## 업데이트와 삭제
 
 - **업데이트**: `@latest`로 등록했다면 클라이언트를 다시 시작할 때 새 판을 받습니다. 안 바뀌면 [캐시를 지웁니다](#새-버전이-안-받아질-때).
-- **삭제**: `claude mcp remove svn` (방법 2로 등록했다면 `claude mcp remove svn -s user`). VS Code·Cursor·Claude Desktop은 설정 파일에서 `svn` 항목을 지웁니다. 전역 설치했다면 `npm uninstall -g subversion-mcp`.
+- **삭제**: `claude mcp remove svn` (방법 2·3으로 등록했다면 `claude mcp remove svn -s user`). VS Code·Cursor·Claude Desktop은 설정 파일에서 `svn` 항목을 지웁니다. 전역 설치했다면 `npm uninstall -g subversion-mcp`.
 
 ## 이 서버가 하지 않는 것
 

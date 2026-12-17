@@ -125,6 +125,28 @@ describe("createServer (같은 프로세스)", () => {
     expect(await c.callTool({ name: "odd", arguments: { n: 0 } })).toEqual({ content: [{ type: "text", text: "ERROR: plain string" }], isError: true });
   });
 
+  it("작업 폴더가 여러 개면 도구마다 project 입력이 붙고, 그 폴더에서 돈다", async () => {
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const where = defineTool({ name: "svn_cat", description: "d.", input: z.object({}), run: async (_, ctx) => ctx.workspaceRoot });
+    const server = createServer([{ name: "api", root: "/wc/api" }, { name: "web", root: "/wc/web" }], [where]);
+    const c = new Client({ name: "t", version: "0" });
+    await Promise.all([server.connect(a), c.connect(b)]);
+    const { tools } = await c.listTools();
+    expect(tools[0]!.inputSchema).toMatchObject({ required: ["project"], properties: { project: { enum: ["api", "web"] } } });
+    expect(await c.callTool({ name: "svn_cat", arguments: { project: "web" } })).toEqual({ content: [{ type: "text", text: "/wc/web" }] });
+    expect((await c.callTool({ name: "svn_cat", arguments: { project: "nope" } })).isError).toBe(true);
+  });
+
+  it("작업 폴더가 하나뿐이면 project 입력은 없다 (예전 설정 그대로)", async () => {
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const server = createServer([{ name: "api", root: "/wc/api" }], [fake("svn_log", async () => "")]);
+    const c = new Client({ name: "t", version: "0" });
+    await Promise.all([server.connect(a), c.connect(b)]);
+    const { tools } = await c.listTools();
+    expect(Object.keys((tools[0]!.inputSchema as { properties: object }).properties)).toEqual(["n"]);
+    expect(tools[0]!.description).toBe("svn_log desc");
+  });
+
   it("도구는 작업 폴더를 받는다", async () => {
     let seen = "";
     const t = defineTool({ name: "where", description: "d", input: z.object({}), run: async (_, ctx) => (seen = ctx.workspaceRoot) });

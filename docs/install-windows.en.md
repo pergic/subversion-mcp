@@ -126,6 +126,17 @@ claude mcp add svn -s user -- cmd /c npx -y subversion-mcp@latest --root C:/work
 - `-s user` makes the server available in every folder.
 - Both `C:/work/my-project` and `C:\work\my-project` work. Quote paths with spaces: `"C:/work/my project"`.
 
+**Option 3. Several working copies in one server**
+
+```bat
+claude mcp add svn -s user -- cmd /c npx -y subversion-mcp@latest --root C:/work/api --root C:/work/web
+```
+
+- Give `--root` more than once. Each is named after its folder (`api`, `web`); to pick a name, write `--root orders=C:/work/order`. Folders with the same name (say, two branches both called `trunk`) must be named.
+- Ask "summarize yesterday's commits" and you get every working copy, grouped by name. To look at one, name it: "show the api log".
+- If one server is unreachable, the others' results still come back and only that one shows `ERROR:`.
+- Registering separate servers (`svn-api`, `svn-web`) also works, but each project adds six more tools.
+
 **Check**
 
 ```bat
@@ -224,7 +235,9 @@ Claude Code asks permission the first time each tool runs. All six are read-only
 | `Could not reach the repository server. …` | VPN off, password not saved, certificate not trusted, proxy | Use the check in [step 3](#3-check-svn-credentials-where-most-setups-get-stuck) to find which |
 | `svn: E230001: Server certificate verification failed` | Company server certificate not trusted | [Trust the certificate](#3-check-svn-credentials-where-most-setups-get-stuck) |
 | `Not an SVN working copy. …` | The working folder is not a working copy | Start Claude Code in the working copy's top folder, or fix `--root` |
-| `Path is outside the working copy root` | Asked about a path outside the working folder | For another working copy, point `--root` at it |
+| `Path is outside the working copy root` | Asked about a path outside the working folder | For another working copy, add it with another `--root` as in [option 3](#4-connect-an-ai-agent) |
+| `Two working folders are both named "…"` | Two `--root` folders have the same name | Name them: `--root name=folder` |
+| `path needs project` | Several working copies, and the question did not say which | Name the project in the question |
 | `Access denied (secret file, .git or node_modules)` | A secret such as `.env` or a key file | Blocked on purpose |
 
 ### `✗ Failed to connect` in `claude mcp list`
@@ -293,7 +306,7 @@ If you run Claude Code inside WSL, the server runs in WSL (Linux) too. Install s
 ## Update and remove
 
 - **Update**: registered with `@latest`, the client picks up a new version when it restarts. If not, [clear the cache](#a-new-version-does-not-arrive).
-- **Remove**: `claude mcp remove svn` (`claude mcp remove svn -s user` if you used option 2). For VS Code, Cursor and Claude Desktop, delete the `svn` entry from the config file. If you installed globally, `npm uninstall -g subversion-mcp`.
+- **Remove**: `claude mcp remove svn` (`claude mcp remove svn -s user` if you used option 2 or 3). For VS Code, Cursor and Claude Desktop, delete the `svn` entry from the config file. If you installed globally, `npm uninstall -g subversion-mcp`.
 
 ## What this server does not do
 

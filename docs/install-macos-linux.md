@@ -119,6 +119,12 @@ claude
 claude mcp add svn -s user -- npx -y subversion-mcp@latest --root ~/work/my-project
 ```
 
+작업 복사본 여러 개를 서버 하나로 보려면 `--root`를 여러 번 줍니다. 이름은 폴더 이름이고, `--root 주문=$HOME/work/order`처럼 붙일 수도 있습니다(`=` 뒤의 `~`는 zsh가 풀지 않으므로 `$HOME`). "어제 커밋 전부 요약해줘"처럼 물으면 모두를 이름별로 묶어 보여 줍니다. 자세한 것은 [README](../README.md#작업-복사본-여러-개)에 있습니다.
+
+```bash
+claude mcp add svn -s user -- npx -y subversion-mcp@latest --root ~/work/api --root ~/work/web
+```
+
 `claude mcp list`에 `✓ Connected`가 나오고, Claude Code 안에서 `/mcp`에 도구 여섯 개가 보이면 됩니다.
 
 ### VS Code·Cursor

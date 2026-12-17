@@ -23,40 +23,55 @@ sh("svn", ["add", "a.txt"], wc);
 sh("svn", ["commit", "-m", "smoke commit", "--non-interactive"], wc);
 sh("svn", ["update", "--non-interactive"], wc);
 writeFileSync(path.join(wc, "a.txt"), "one\ntwo\n");
+// 같은 저장소의 두 번째 작업 복사본 (수정 없음)
+const wc2 = tmp("svnmcp-smoke-wc2-");
+sh("svn", ["checkout", `file:///${repo}`, wc2, "--non-interactive"]);
 
-const child = spawn(process.execPath, [server, "--root", wc], { stdio: ["pipe", "pipe", "inherit"] });
-const pending = new Map();
-let buf = "";
-child.stdout.setEncoding("utf8");
-child.stdout.on("data", chunk => {
-  buf += chunk;
-  for (let i; (i = buf.indexOf("\n")) !== -1; ) {
-    const line = buf.slice(0, i).trim();
-    buf = buf.slice(i + 1);
-    if (!line) continue;
-    let msg;
-    try {
-      msg = JSON.parse(line);
-    } catch {
-      fail(`stdout carried a non-JSON line (stdout is JSON-RPC only): ${line}`);
+// 서버를 띄우고 JSON-RPC로 말을 거는 연결 하나
+function start(args) {
+  const child = spawn(process.execPath, [server, ...args], { stdio: ["pipe", "pipe", "inherit"] });
+  const pending = new Map();
+  let buf = "";
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data", chunk => {
+    buf += chunk;
+    for (let i; (i = buf.indexOf("\n")) !== -1; ) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (!line) continue;
+      let msg;
+      try {
+        msg = JSON.parse(line);
+      } catch {
+        fail(`stdout carried a non-JSON line (stdout is JSON-RPC only): ${line}`);
+      }
+      pending.get(msg.id)?.(msg);
     }
-    pending.get(msg.id)?.(msg);
-  }
-});
-child.on("exit", code => fail(`server exited early (code ${code})`));
-
-let nextId = 1;
-const send = msg => child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...msg }) + "\n");
-const request = (method, params) =>
-  new Promise((resolve, reject) => {
-    const id = nextId++;
-    const timer = setTimeout(() => reject(new Error(`no answer to ${method}`)), 20_000);
-    pending.set(id, msg => {
-      clearTimeout(timer);
-      msg.error ? reject(new Error(`${method}: ${JSON.stringify(msg.error)}`)) : resolve(msg.result);
-    });
-    send({ id, method, params });
   });
+  child.on("exit", code => fail(`server exited early (code ${code})`));
+
+  let nextId = 1;
+  const send = msg => child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...msg }) + "\n");
+  const request = (method, params) =>
+    new Promise((resolve, reject) => {
+      const id = nextId++;
+      const timer = setTimeout(() => reject(new Error(`no answer to ${method}`)), 20_000);
+      pending.set(id, msg => {
+        clearTimeout(timer);
+        msg.error ? reject(new Error(`${method}: ${JSON.stringify(msg.error)}`)) : resolve(msg.result);
+      });
+      send({ id, method, params });
+    });
+  const call = async (name, args = {}) => {
+    const r = await request("tools/call", { name, arguments: args });
+    return { error: Boolean(r.isError), text: r.content.map(c => c.text).join("\n") };
+  };
+  const stop = () => {
+    child.removeAllListeners("exit");
+    child.kill();
+  };
+  return { send, request, call, stop };
+}
 
 function fail(why) {
   console.error(`smoke: FAIL — ${why}`);
@@ -66,19 +81,21 @@ function check(ok, what) {
   if (!ok) fail(what);
   console.error(`smoke: ok — ${what}`);
 }
-const call = async (name, args = {}) => {
-  const r = await request("tools/call", { name, arguments: args });
-  return { error: Boolean(r.isError), text: r.content.map(c => c.text).join("\n") };
-};
-
-try {
-  const init = await request("initialize", {
+const initialize = async c => {
+  const init = await c.request("initialize", {
     protocolVersion: "2025-06-18",
     capabilities: {},
     clientInfo: { name: "smoke", version: "0.0.0" },
   });
+  c.send({ method: "notifications/initialized" });
+  return init;
+};
+
+try {
+  const one = start(["--root", wc]);
+  const { request, call } = one;
+  const init = await initialize(one);
   check(init.serverInfo?.name === "subversion-mcp", `initialize (Node ${process.version}, protocol ${init.protocolVersion})`);
-  send({ method: "notifications/initialized" });
 
   const { tools } = await request("tools/list", {});
   const names = tools.map(t => t.name).sort();
@@ -98,9 +115,19 @@ try {
   check(!cat.error && cat.text === "    1\tone", "svn_cat reads BASE");
   const out = await call("svn_diff", { path: "../x" });
   check(out.error && /outside the working copy/.test(out.text), "a path outside the root comes back as an error result");
+  one.stop();
+
+  // 작업 복사본 둘: --root를 두 번, 하나는 이름=폴더로
+  const two = start(["--root", wc, "--root", `second=${wc2}`]);
+  await initialize(two);
+  const listed = (await two.request("tools/list", {})).tools;
+  check(listed.every(t => t.inputSchema.properties.project?.enum?.length === 2), "two roots: every tool takes project");
+  const both = await two.call("svn_status");
+  check(!both.error && both.text.startsWith(`## ${path.basename(wc)}\nM `) && both.text.includes("## second\n(no changes)"), "two roots: svn_status covers both");
+  const picked = await two.call("svn_cat", { project: "second", path: "a.txt" });
+  check(!picked.error && picked.text === "    1\tone", "two roots: svn_cat reads the chosen one");
+  two.stop();
 } catch (e) {
   fail(e.message);
 }
-child.removeAllListeners("exit");
-child.kill();
 console.error("smoke: all passed");

@@ -1,7 +1,7 @@
 {
   "name": "subversion-mcp",
   "mcpName": "io.github.pergic/subversion-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Read-only MCP server for Subversion (SVN) working copies: status, diff, log, info, blame, cat — safe by default",
   "license": "MIT",
   "type": "module",
